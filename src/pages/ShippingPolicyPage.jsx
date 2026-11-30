@@ -7,9 +7,9 @@ export default function ShippingPolicy() {
       <div className="policy-header">
         <span className="policy-badge">
           <span className="material-symbols-outlined" style={{ fontSize: 16 }}>local_shipping</span>
-          Logistics & Delivery
+          Logistics &amp; Delivery
         </span>
-        <h1 className="policy-title">Shipping & Delivery Policy</h1>
+        <h1 className="policy-title">Shipping &amp; Delivery Policy</h1>
         <div className="policy-updated">
           <span className="material-symbols-outlined" style={{ fontSize: 16 }}>schedule</span>
           Last updated: October 14, 2026
@@ -20,12 +20,12 @@ export default function ShippingPolicy() {
         <section className="policy-section">
           <h2>1. Shipping Coverage</h2>
           <p>
-            SnapDent India ships dental equipment, clinical instruments, and consumables across all major states and Union Territories throughout <strong>India</strong>. We deliver to thousands of PIN codes through our trusted third-party courier and express freight partners.
+            <strong>SnapDent India</strong> (operated by <strong>Khush-Dent Dental System</strong>, Nashik) ships dental equipment, clinical instruments, and consumables across all major states and Union Territories throughout <strong>India</strong>. We deliver to thousands of PIN codes through our trusted third-party courier and express freight partners.
           </p>
         </section>
 
         <section className="policy-section">
-          <h2>2. Processing & Dispatch Timelines</h2>
+          <h2>2. Processing &amp; Dispatch Timelines</h2>
           <ul>
             <li>
               <strong>Order Processing:</strong> Standard in-stock orders are processed, quality-inspected, and packed within <strong>24 to 48 business hours</strong> of successful payment confirmation.
@@ -44,7 +44,7 @@ export default function ShippingPolicy() {
           <p>Once dispatched from our fulfillment facility, estimated delivery times are as follows:</p>
           <ul>
             <li><strong>Metro Cities (Mumbai, Delhi NCR, Bengaluru, Chennai, Hyderabad, Kolkata, Pune):</strong> 2 to 4 business days.</li>
-            <li><strong>Tier 2 & Tier 3 Cities:</strong> 4 to 7 business days.</li>
+            <li><strong>Tier 2 &amp; Tier 3 Cities:</strong> 4 to 7 business days.</li>
             <li><strong>Remote / Northeast / Island Regions:</strong> 7 to 10 business days.</li>
           </ul>
           <p style={{ fontSize: 13, color: '#64748b' }}>
@@ -85,7 +85,13 @@ export default function ShippingPolicy() {
           <ul>
             <li>Please refuse to accept the package from the courier agent, or note the damage on the delivery acknowledgment slip.</li>
             <li>Take clear photographs or a short unboxing video of the condition.</li>
-            <li>Notify our support team within <strong>48 hours</strong> at <a href="mailto:support@snapdent.in" style={{ color: 'var(--primary)', fontWeight: 600 }}>support@snapdent.in</a> or WhatsApp at <strong>+91 96652 00527</strong> with your order ID. We will promptly arrange an express replacement.</li>
+            <li>
+              Notify our support team within <strong>48 hours</strong> at{' '}
+              <a href="mailto:snapdentsindia@gmail.com" style={{ color: 'var(--primary)', fontWeight: 600 }}>snapdentsindia@gmail.com</a>
+              {' '}or WhatsApp / Call at{' '}
+              <a href="tel:+919890653597" style={{ color: 'var(--primary)', fontWeight: 600 }}>+91 98906 53597</a>
+              {' '}(Landline: <a href="tel:02536571474" style={{ color: 'var(--primary)', fontWeight: 600 }}>0253 - 6571474</a>) with your order ID. We will promptly arrange an express replacement.
+            </li>
           </ul>
         </section>
       </div>
