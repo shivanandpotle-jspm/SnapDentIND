@@ -31,7 +31,9 @@ export default function Contact() {
       <div className="contact-header">
         <span className="about-label">Get In Touch</span>
         <h1 className="contact-title">Contact <span className="hero__accent">Us</span></h1>
-        <p className="contact-subtitle">Have questions about our products? We'd love to hear from you. Send us a message and we'll respond as soon as possible.</p>
+        <p className="contact-subtitle">
+          Have questions about our dental chair units or Vatech India products? We'd love to hear from you. Send us a message and we'll respond as soon as possible.
+        </p>
       </div>
 
       <div className="contact-grid">
@@ -80,20 +82,33 @@ export default function Contact() {
           <div className="contact-info-card card">
             <span className="material-symbols-outlined contact-info-icon">location_on</span>
             <h4>Visit Us</h4>
-            <p>Mumbai, Maharashtra<br />India</p>
+            <p>
+              <strong>Khush-Dent Dental System</strong><br />
+              Shop No-1, 2 &amp; 4, Godavari Chambers,<br />
+              Near Kannamwar Bridge, Takle Nagar,<br />
+              Opp. Panchvati Dental College, Mumbai Agra Road,<br />
+              Nashik - 422001, Maharashtra, India
+            </p>
           </div>
           <div className="contact-info-card card">
             <span className="material-symbols-outlined contact-info-icon">mail</span>
             <h4>Email Us</h4>
-            <p>support@snapdent.in</p>
+            <p>
+              <a href="mailto:snapdentsindia@gmail.com">snapdentsindia@gmail.com</a><br />
+              <a href="mailto:khushdent@yahoo.co.in">khushdent@yahoo.co.in</a>
+            </p>
           </div>
           <div className="contact-info-card card">
             <span className="material-symbols-outlined contact-info-icon">phone</span>
             <h4>Call Us</h4>
-            <p>+91 96652 00527</p>
+            <p>
+              <strong>Dinesh Patil</strong> (Director)<br />
+              Mobile: <a href="tel:+919890653597">+91 98906 53597</a><br />
+              Landline: <a href="tel:02536571474">0253 - 6571474</a>
+            </p>
           </div>
           <div className="contact-map">
-            <img src={heroImages.contact} alt="Office Location" />
+            <img src={heroImages.contact} alt="Khush-Dent Dental System / Snapdent India Office Location" />
           </div>
         </div>
       </div>
