@@ -1,11 +1,15 @@
-import { useState, useEffect, useCallback } from 'react';
+
+import { useState, useEffect } from 'react';
 import { get } from './api/client.js';
 import { categoryTree, products as fallbackProducts } from './data/products.js';
 
 /**
- * API-backed store. Falls back to local data if API is unavailable.
- * Keeps the reactive useStore() pattern the frontend already depends on.
+ * API-backed store.
+ * Fetches the complete product catalogue using pagination.
+ * Falls back to local data if the API is unavailable.
  */
+
+const PAGE_SIZE = 1000;
 
 const loadLocalProducts = () => {
   try {
@@ -67,6 +71,7 @@ const store = {
   cart: [],
   discounts: [],
   appliedDiscount: null,
+
   settings: {
     storeName: 'SnapDent India',
     contactEmail: 'support@snapdent.com',
@@ -77,7 +82,8 @@ const store = {
     taxRate: 18,
     lowStockThreshold: 10,
   },
-  // Keep static assets that don't come from API
+
+  // Static assets
   heroImages: {
     main: '/images/hero_main.jpg',
     detail: '/images/hero_detail.jpg',
@@ -87,23 +93,59 @@ const store = {
     aboutDetail: 'https://placehold.co/800x600/f8fafc/1A3673?text=Our+Story',
     contact: 'https://placehold.co/800x600/f8fafc/1A3673?text=Map+Location',
   },
+
   categoryImages: [
     { name: 'Surgical Accessories', image: 'https://placehold.co/400x400/E31E24/FFFFFF?text=Surgical' },
     { name: 'Dental Equipment', image: 'https://placehold.co/400x400/1A3673/FFFFFF?text=Equipment' },
     { name: 'Instruments', image: 'https://placehold.co/400x400/1e3a8a/FFFFFF?text=Instruments' },
     { name: 'Endodontics', image: 'https://placehold.co/400x400/cbd5e1/1A3673?text=Endodontics' },
   ],
+
   testimonials: [
-    { name: 'Dr. Sarah Jenkins', role: 'Lead Prosthodontist', initials: 'DR', quote: '"The quality of the digital prosthetic components has significantly improved our workflow and patient outcomes. Truly top-tier."', color: 'secondary', featured: false },
-    { name: 'Dr. Michael Chen', role: 'Implant Specialist', initials: 'MC', quote: '"Snapdent India\'s Korean (Oss.) compatible components are consistently precise. Highly recommend their entire product line for serious practitioners."', color: 'primary', featured: true },
-    { name: 'Elena Patel', role: 'Clinic Director', initials: 'EP', quote: '"The customer service paired with the high-quality general dental products makes Snapdent India our go-to supplier for everything."', color: 'tertiary', featured: false },
+    {
+      name: 'Dr. Sarah Jenkins',
+      role: 'Lead Prosthodontist',
+      initials: 'DR',
+      quote: '"The quality of the digital prosthetic components has significantly improved our workflow and patient outcomes. Truly top-tier."',
+      color: 'secondary',
+      featured: false,
+    },
+    {
+      name: 'Dr. Michael Chen',
+      role: 'Implant Specialist',
+      initials: 'MC',
+      quote: '"Snapdent India\'s Korean (Oss.) compatible components are consistently precise. Highly recommend their entire product line for serious practitioners."',
+      color: 'primary',
+      featured: true,
+    },
+    {
+      name: 'Elena Patel',
+      role: 'Clinic Director',
+      initials: 'EP',
+      quote: '"The customer service paired with the high-quality general dental products makes Snapdent India our go-to supplier for everything."',
+      color: 'tertiary',
+      featured: false,
+    },
   ],
-  logos: { main: '/logo.png', footer: '/logo.png' },
+
+  logos: {
+    main: '/logo.png',
+    footer: '/logo.png',
+  },
+
   implantBrands: [
-    'Korean (Oss.)', 'Korean (Den.)', 'Israel (Adn.)', 'Israel (Nor.)',
-    'Korean (Do.)', 'Swiss (Str.)', 'Swiss (Nob.)', 'Swiss (Al-Bio (IH))',
-    'Swiss(Neode.)', 'Korean (Cowell.)',
+    'Korean (Oss.)',
+    'Korean (Den.)',
+    'Israel (Adn.)',
+    'Israel (Nor.)',
+    'Korean (Do.)',
+    'Swiss (Str.)',
+    'Swiss (Nob.)',
+    'Swiss (Al-Bio (IH))',
+    'Swiss(Neode.)',
+    'Korean (Cowell.)',
   ],
+
   loaded: false,
 };
 
@@ -111,22 +153,31 @@ const listeners = new Set();
 
 export const updateStore = (key, data) => {
   store[key] = data;
+
   try {
-    if (key === 'products' || key === 'categories' || key === 'discounts' || key === 'cart' || key === 'banners') {
+    if (
+      key === 'products' ||
+      key === 'categories' ||
+      key === 'discounts' ||
+      key === 'cart' ||
+      key === 'banners'
+    ) {
       localStorage.setItem(`snapdent_${key}`, JSON.stringify(data));
     }
   } catch (e) {
     console.error(`Error saving ${key} to localStorage`, e);
   }
-  listeners.forEach(l => l());
+
+  listeners.forEach(listener => listener());
 };
 
 /**
- * Fetch only categories from API for fast sub-200ms updates
+ * Fetch categories from API.
  */
 export const loadCategoriesFromAPI = async () => {
   try {
     const res = await get('/categories');
+
     if (res?.categories) {
       const mapped = res.categories.map(c => ({
         id: c._id || c.id,
@@ -137,11 +188,15 @@ export const loadCategoriesFromAPI = async () => {
         color: c.color,
         items: c.items,
       }));
+
       store.categories = mapped;
+
       try {
         localStorage.setItem('snapdent_categories', JSON.stringify(mapped));
       } catch (e) {}
-      listeners.forEach(l => l());
+
+      listeners.forEach(listener => listener());
+
       return mapped;
     }
   } catch (e) {
@@ -150,17 +205,21 @@ export const loadCategoriesFromAPI = async () => {
 };
 
 /**
- * Fetch only banners from API for fast sub-200ms updates
+ * Fetch banners from API.
  */
 export const loadBannersFromAPI = async () => {
   try {
     const res = await get('/banners');
+
     if (res?.banners) {
       store.banners = res.banners;
+
       try {
         localStorage.setItem('snapdent_banners', JSON.stringify(res.banners));
       } catch (e) {}
-      listeners.forEach(l => l());
+
+      listeners.forEach(listener => listener());
+
       return res.banners;
     }
   } catch (e) {
@@ -169,23 +228,75 @@ export const loadBannersFromAPI = async () => {
 };
 
 /**
- * Fetch products and categories from the API and populate the store.
+ * Fetch ALL products from the backend.
+ *
+ * Products are requested in batches of PAGE_SIZE.
+ * The next page is fetched until the backend returns
+ * fewer products than the requested page size.
+ *
+ * This avoids a fixed total catalogue limit.
+ */
+const fetchAllProducts = async () => {
+  let allProducts = [];
+  let page = 1;
+
+  while (true) {
+    const response = await get(
+      `/products?page=${page}&limit=${PAGE_SIZE}`
+    );
+
+    if (!response || !Array.isArray(response.products)) {
+      throw new Error('Invalid products response from API');
+    }
+
+    const currentPageProducts = response.products;
+
+    allProducts = allProducts.concat(currentPageProducts);
+
+    console.log(
+      `Loaded product page ${page}: ${currentPageProducts.length} products. Total: ${allProducts.length}`
+    );
+
+    // No more products available.
+    if (currentPageProducts.length < PAGE_SIZE) {
+      break;
+    }
+
+    page++;
+  }
+
+  return allProducts;
+};
+
+/**
+ * Fetch products, categories, discounts and banners.
  */
 export const loadStoreFromAPI = async () => {
   try {
-    const [productsRes, categoriesRes, discountsRes, bannersRes] = await Promise.all([
-      get('/products?limit=200'),
+    const [
+      allProducts,
+      categoriesRes,
+      discountsRes,
+      bannersRes,
+    ] = await Promise.all([
+      fetchAllProducts(),
       get('/categories'),
       get('/discounts'),
       get('/banners').catch(() => ({ banners: [] })),
     ]);
 
-    // Map API products to the format the frontend expects
-    const mappedProducts = productsRes.products.map(p => {
+    // Map API products to the frontend format.
+    const mappedProducts = allProducts.map(p => {
       const imgList = (p.images && p.images.length > 0)
-        ? p.images.map(img => (typeof img === 'string' ? img : img.url)).filter(Boolean)
+        ? p.images
+            .map(img => typeof img === 'string' ? img : img.url)
+            .filter(Boolean)
         : (p.image ? [p.image] : []);
-      const primaryImg = imgList[0] || p.image || 'https://placehold.co/400x400/f8fafc/1A3673?text=Product';
+
+      const primaryImg =
+        imgList[0] ||
+        p.image ||
+        'https://placehold.co/400x400/f8fafc/1A3673?text=Product';
 
       return {
         id: p._id,
@@ -204,12 +315,18 @@ export const loadStoreFromAPI = async () => {
         stock: p.stock,
         sku: p.sku,
         isFeatured: p.isFeatured,
-        vendor: p.vendorId ? { id: p.vendorId._id, name: p.vendorId.name, companyName: p.vendorId.companyName } : null,
+        vendor: p.vendorId
+          ? {
+              id: p.vendorId._id,
+              name: p.vendorId.name,
+              companyName: p.vendorId.companyName,
+            }
+          : null,
       };
     });
 
-    // Map API categories to the format the frontend expects
-    const mappedCategories = categoriesRes.categories.map(c => ({
+    // Map API categories to the frontend format.
+    const mappedCategories = (categoriesRes.categories || []).map(c => ({
       id: c._id,
       name: c.name,
       slug: c.slug,
@@ -222,39 +339,60 @@ export const loadStoreFromAPI = async () => {
     store.products = mappedProducts;
     store.categories = mappedCategories;
     store.discounts = discountsRes.discounts || [];
+
     if (bannersRes?.banners && bannersRes.banners.length > 0) {
       store.banners = bannersRes.banners;
     }
+
     store.loaded = true;
+
+    // Save the complete catalogue locally.
     try {
       localStorage.setItem('snapdent_products', JSON.stringify(mappedProducts));
       localStorage.setItem('snapdent_categories', JSON.stringify(mappedCategories));
+
       if (bannersRes?.banners && bannersRes.banners.length > 0) {
         localStorage.setItem('snapdent_banners', JSON.stringify(bannersRes.banners));
       }
-    } catch (e) {}
-    listeners.forEach(l => l());
+    } catch (e) {
+      console.error('Error saving API data to localStorage:', e);
+    }
+
+    console.log(`Successfully loaded ${mappedProducts.length} products from API.`);
+
+    listeners.forEach(listener => listener());
+
   } catch (error) {
-    console.warn('API unavailable, using local catalog fallback:', error.message);
+    console.error('Error loading store from API:', error);
+
+    console.warn('API unavailable or catalogue fetch failed. Using local catalog fallback.');
+
     if (!store.products || store.products.length === 0) {
       store.products = loadLocalProducts();
       store.categories = loadLocalCategories();
     }
+
     store.loaded = true;
-    listeners.forEach(l => l());
+
+    listeners.forEach(listener => listener());
   }
 };
 
+/**
+ * Reactive store hook.
+ */
 export const useStore = () => {
   const [, setTick] = useState(0);
 
   useEffect(() => {
-    const l = () => setTick(t => t + 1);
-    listeners.add(l);
-    return () => listeners.delete(l);
+    const listener = () => setTick(tick => tick + 1);
+
+    listeners.add(listener);
+
+    return () => listeners.delete(listener);
   }, []);
 
-  // Load from API on first use
+  // Load API data on first use.
   useEffect(() => {
     if (!store.loaded) {
       loadStoreFromAPI();
