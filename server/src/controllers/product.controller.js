@@ -1,12 +1,42 @@
+
 import Product from '../models/Product.js';
 import { uploadToCloudinary, deleteFromCloudinary } from '../config/cloudinary.js';
+
+// Pagination helper
+const getPagination = (query) => {
+  const requestedPage = parseInt(query.page, 10);
+  const requestedLimit = parseInt(query.limit, 10);
+
+  const page = Number.isInteger(requestedPage) && requestedPage > 0
+    ? requestedPage
+    : 1;
+
+  const limit = Number.isInteger(requestedLimit) && requestedLimit > 0
+    ? Math.min(requestedLimit, 1000)
+    : 50;
+
+  return {
+    page,
+    limit,
+    skip: (page - 1) * limit,
+  };
+};
 
 /**
  * GET /api/products — List products with search, filter, pagination, sort
  */
 export const getProducts = async (req, res, next) => {
   try {
-    const { search, category, subcategory, inStock, badge, sort, page = 1, limit = 50 } = req.query;
+    const {
+      search,
+      category,
+      subcategory,
+      inStock,
+      badge,
+      sort,
+    } = req.query;
+
+    const { page, limit, skip } = getPagination(req.query);
 
     const filter = { isVisible: true };
 
@@ -17,6 +47,7 @@ export const getProducts = async (req, res, next) => {
         { material: { $regex: search, $options: 'i' } },
       ];
     }
+
     if (category) filter.category = category;
     if (subcategory) filter.subcategory = subcategory;
     if (inStock !== undefined) filter.inStock = inStock === 'true';
@@ -24,25 +55,26 @@ export const getProducts = async (req, res, next) => {
 
     // Sort options
     let sortObj = { createdAt: -1 };
+
     if (sort === 'price_asc') sortObj = { price: 1 };
     else if (sort === 'price_desc') sortObj = { price: -1 };
     else if (sort === 'name') sortObj = { name: 1 };
     else if (sort === 'newest') sortObj = { createdAt: -1 };
 
-    const skip = (parseInt(page) - 1) * parseInt(limit);
     const total = await Product.countDocuments(filter);
+
     const products = await Product.find(filter)
       .populate('vendorId', 'name companyName')
       .sort(sortObj)
       .skip(skip)
-      .limit(parseInt(limit));
+      .limit(limit);
 
     res.json({
       success: true,
       count: products.length,
       total,
-      page: parseInt(page),
-      pages: Math.ceil(total / parseInt(limit)),
+      page,
+      pages: Math.ceil(total / limit),
       products,
     });
   } catch (error) {
@@ -56,9 +88,14 @@ export const getProducts = async (req, res, next) => {
 export const getProduct = async (req, res, next) => {
   try {
     const product = await Product.findOne({ slug: req.params.slug });
+
     if (!product) {
-      return res.status(404).json({ success: false, error: 'Product not found.' });
+      return res.status(404).json({
+        success: false,
+        error: 'Product not found.',
+      });
     }
+
     res.json({ success: true, product });
   } catch (error) {
     next(error);
@@ -71,13 +108,29 @@ export const getProduct = async (req, res, next) => {
 export const createProduct = async (req, res, next) => {
   try {
     const {
-      name, category, subcategory, price, discountPrice,
-      description, material, sku, stock, badge, isVisible, isFeatured, image, images,
+      name,
+      category,
+      subcategory,
+      price,
+      discountPrice,
+      description,
+      material,
+      sku,
+      stock,
+      badge,
+      isVisible,
+      isFeatured,
+      image,
+      images,
     } = req.body;
 
     const productData = {
-      name, category, subcategory, price: Number(price),
-      description, material,
+      name,
+      category,
+      subcategory,
+      price: Number(price),
+      description,
+      material,
       stock: stock ? Number(stock) : 50,
       badge: badge || '',
       isVisible: isVisible !== false,
@@ -88,7 +141,9 @@ export const createProduct = async (req, res, next) => {
     if (discountPrice) productData.discountPrice = Number(discountPrice);
 
     if (images && Array.isArray(images) && images.length > 0) {
-      productData.images = images.map(img => typeof img === 'string' ? { url: img } : img);
+      productData.images = images.map(img =>
+        typeof img === 'string' ? { url: img } : img
+      );
     } else if (image) {
       productData.images = [{ url: image }];
     }
@@ -112,18 +167,41 @@ export const createProduct = async (req, res, next) => {
 export const updateProduct = async (req, res, next) => {
   try {
     const {
-      name, category, subcategory, price, discountPrice,
-      description, material, sku, stock, badge, inStock, isVisible, isFeatured, image, images,
+      name,
+      category,
+      subcategory,
+      price,
+      discountPrice,
+      description,
+      material,
+      sku,
+      stock,
+      badge,
+      inStock,
+      isVisible,
+      isFeatured,
+      image,
+      images,
     } = req.body;
 
     const product = await Product.findById(req.params.id);
+
     if (!product) {
-      return res.status(404).json({ success: false, error: 'Product not found.' });
+      return res.status(404).json({
+        success: false,
+        error: 'Product not found.',
+      });
     }
 
     // Vendor ownership check
-    if (req.user.role === 'vendor' && product.vendorId?.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ success: false, error: 'You are not authorized to edit this product.' });
+    if (
+      req.user.role === 'vendor' &&
+      product.vendorId?.toString() !== req.user._id.toString()
+    ) {
+      return res.status(403).json({
+        success: false,
+        error: 'You are not authorized to edit this product.',
+      });
     }
 
     if (name !== undefined) product.name = name;
@@ -141,7 +219,9 @@ export const updateProduct = async (req, res, next) => {
     if (isFeatured !== undefined) product.isFeatured = isFeatured;
 
     if (images && Array.isArray(images) && images.length > 0) {
-      product.images = images.map(img => typeof img === 'string' ? { url: img } : img);
+      product.images = images.map(img =>
+        typeof img === 'string' ? { url: img } : img
+      );
     } else if (image !== undefined) {
       product.images = image ? [{ url: image }] : [];
     }
@@ -160,13 +240,23 @@ export const updateProduct = async (req, res, next) => {
 export const deleteProduct = async (req, res, next) => {
   try {
     const product = await Product.findById(req.params.id);
+
     if (!product) {
-      return res.status(404).json({ success: false, error: 'Product not found.' });
+      return res.status(404).json({
+        success: false,
+        error: 'Product not found.',
+      });
     }
 
-    // Vendor ownership check — vendors can only delete their own products
-    if (req.user.role === 'vendor' && product.vendorId?.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ success: false, error: 'You are not authorized to delete this product.' });
+    // Vendor ownership check
+    if (
+      req.user.role === 'vendor' &&
+      product.vendorId?.toString() !== req.user._id.toString()
+    ) {
+      return res.status(403).json({
+        success: false,
+        error: 'You are not authorized to delete this product.',
+      });
     }
 
     // Delete images from Cloudinary
@@ -178,7 +268,10 @@ export const deleteProduct = async (req, res, next) => {
 
     await product.deleteOne();
 
-    res.json({ success: true, message: 'Product deleted.' });
+    res.json({
+      success: true,
+      message: 'Product deleted.',
+    });
   } catch (error) {
     next(error);
   }
@@ -190,29 +283,51 @@ export const deleteProduct = async (req, res, next) => {
 export const uploadProductImages = async (req, res, next) => {
   try {
     const product = await Product.findById(req.params.id);
+
     if (!product) {
-      return res.status(404).json({ success: false, error: 'Product not found.' });
+      return res.status(404).json({
+        success: false,
+        error: 'Product not found.',
+      });
     }
 
     // Vendor ownership check
-    if (req.user.role === 'vendor' && product.vendorId?.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ success: false, error: 'You are not authorized to modify this product.' });
+    if (
+      req.user.role === 'vendor' &&
+      product.vendorId?.toString() !== req.user._id.toString()
+    ) {
+      return res.status(403).json({
+        success: false,
+        error: 'You are not authorized to modify this product.',
+      });
     }
 
     if (!req.files || req.files.length === 0) {
-      return res.status(400).json({ success: false, error: 'No images provided.' });
+      return res.status(400).json({
+        success: false,
+        error: 'No images provided.',
+      });
     }
 
     const uploadedImages = [];
+
     for (const file of req.files) {
-      const { url, publicId } = await uploadToCloudinary(file.buffer, file.originalname, file.mimetype);
+      const { url, publicId } = await uploadToCloudinary(
+        file.buffer,
+        file.originalname,
+        file.mimetype
+      );
+
       uploadedImages.push({ url, publicId });
     }
 
     product.images.push(...uploadedImages);
     await product.save();
 
-    res.json({ success: true, images: product.images });
+    res.json({
+      success: true,
+      images: product.images,
+    });
   } catch (error) {
     next(error);
   }
@@ -223,7 +338,9 @@ export const uploadProductImages = async (req, res, next) => {
  */
 export const getMyProducts = async (req, res, next) => {
   try {
-    const { search, page = 1, limit = 50 } = req.query;
+    const { search } = req.query;
+    const { page, limit, skip } = getPagination(req.query);
+
     const filter = { vendorId: req.user._id };
 
     if (search) {
@@ -233,19 +350,19 @@ export const getMyProducts = async (req, res, next) => {
       ];
     }
 
-    const skip = (parseInt(page) - 1) * parseInt(limit);
     const total = await Product.countDocuments(filter);
+
     const products = await Product.find(filter)
       .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(parseInt(limit));
+      .limit(limit);
 
     res.json({
       success: true,
       count: products.length,
       total,
-      page: parseInt(page),
-      pages: Math.ceil(total / parseInt(limit)),
+      page,
+      pages: Math.ceil(total / limit),
       products,
     });
   } catch (error) {
@@ -259,8 +376,12 @@ export const getMyProducts = async (req, res, next) => {
 export const bulkCreateProducts = async (req, res, next) => {
   try {
     const { products } = req.body;
+
     if (!products || !Array.isArray(products) || products.length === 0) {
-      return res.status(400).json({ success: false, error: 'No products provided.' });
+      return res.status(400).json({
+        success: false,
+        error: 'No products provided.',
+      });
     }
 
     const formattedProducts = products.map(p => ({
@@ -275,11 +396,15 @@ export const bulkCreateProducts = async (req, res, next) => {
       isVisible: p.isVisible !== false,
       inStock: (Number(p.stock) || 50) > 0,
       isFeatured: p.isFeatured === true,
-      vendorId: req.user.role === 'vendor' ? req.user._id : undefined
+      vendorId: req.user.role === 'vendor' ? req.user._id : undefined,
     }));
 
     const created = await Product.create(formattedProducts);
-    res.status(201).json({ success: true, count: created.length });
+
+    res.status(201).json({
+      success: true,
+      count: created.length,
+    });
   } catch (error) {
     next(error);
   }
@@ -294,15 +419,21 @@ export const createProductReview = async (req, res, next) => {
     const product = await Product.findById(req.params.id);
 
     if (!product) {
-      return res.status(404).json({ success: false, error: 'Product not found.' });
+      return res.status(404).json({
+        success: false,
+        error: 'Product not found.',
+      });
     }
 
     const alreadyReviewed = product.reviews.find(
-      (r) => r.user.toString() === req.user._id.toString()
+      r => r.user.toString() === req.user._id.toString()
     );
 
     if (alreadyReviewed) {
-      return res.status(400).json({ success: false, error: 'Product already reviewed.' });
+      return res.status(400).json({
+        success: false,
+        error: 'Product already reviewed.',
+      });
     }
 
     const review = {
@@ -314,10 +445,17 @@ export const createProductReview = async (req, res, next) => {
 
     product.reviews.push(review);
     product.numReviews = product.reviews.length;
-    product.rating = product.reviews.reduce((acc, item) => item.rating + acc, 0) / product.reviews.length;
+
+    product.rating =
+      product.reviews.reduce((acc, item) => item.rating + acc, 0) /
+      product.reviews.length;
 
     await product.save();
-    res.status(201).json({ success: true, message: 'Review added' });
+
+    res.status(201).json({
+      success: true,
+      message: 'Review added',
+    });
   } catch (error) {
     next(error);
   }
