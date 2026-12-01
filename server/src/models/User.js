@@ -99,6 +99,7 @@ const userSchema = new mongoose.Schema({
   verificationTokenExpires: Date,
   resetPasswordToken: String,
   resetPasswordExpires: Date,
+  passwordChangedAt: Date,
 }, {
   timestamps: true,
 });
@@ -107,12 +108,24 @@ const userSchema = new mongoose.Schema({
 userSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();
   this.password = await bcrypt.hash(this.password, 12);
+  if (!this.isNew) {
+    this.passwordChangedAt = new Date(Date.now() - 1000);
+  }
   next();
 });
 
 // Compare password
 userSchema.methods.comparePassword = async function (candidatePassword) {
   return bcrypt.compare(candidatePassword, this.password);
+};
+
+// Check if password was changed after JWT was issued
+userSchema.methods.changedPasswordAfter = function (jwtTimestamp) {
+  if (this.passwordChangedAt) {
+    const changedTimestamp = Math.floor(this.passwordChangedAt.getTime() / 1000);
+    return jwtTimestamp < changedTimestamp;
+  }
+  return false;
 };
 
 // Generate email verification token
@@ -123,11 +136,11 @@ userSchema.methods.createVerificationToken = function () {
   return token;
 };
 
-// Generate password reset token
+// Generate password reset token (15-minute expiration)
 userSchema.methods.createResetToken = function () {
   const token = crypto.randomBytes(32).toString('hex');
   this.resetPasswordToken = crypto.createHash('sha256').update(token).digest('hex');
-  this.resetPasswordExpires = Date.now() + 60 * 60 * 1000; // 1 hour
+  this.resetPasswordExpires = Date.now() + 15 * 60 * 1000; // 15 minutes
   return token;
 };
 

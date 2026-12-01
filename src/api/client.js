@@ -47,9 +47,18 @@ const api = async (endpoint, options = {}) => {
     if (response.status === 401) {
       localStorage.removeItem('snapdent_token');
       localStorage.removeItem('snapdent_user');
-      // Redirect to login if not already there
-      if (!window.location.pathname.includes('/login')) {
-        window.location.href = '/login';
+      localStorage.removeItem('snapdent_admin');
+      // Redirect to login if not already on an auth/recovery/setup route
+      const p = window.location.pathname;
+      const isAuthRoute =
+        p.includes('/login') ||
+        p.includes('/signup') ||
+        p.includes('/register') ||
+        p.includes('/forgot-password') ||
+        p.includes('/reset-password') ||
+        p.includes('/admin/setup');
+      if (!isAuthRoute) {
+        window.location.href = p.startsWith('/admin') ? '/admin/login' : '/login';
       }
     }
     throw new Error(data.error || 'Something went wrong');

@@ -3,26 +3,43 @@ import User from '../models/User.js';
 import { generateToken } from '../middleware/auth.js';
 import { sendVerificationEmail, sendPasswordResetEmail } from '../services/email.service.js';
 
+const getFrontendUrl = () =>
+  (process.env.FRONTEND_URL || process.env.CLIENT_URL || 'https://snapdent.in')
+    .split(',')[0]
+    .trim()
+    .replace(/\/$/, '');
+
 /**
  * POST /api/auth/register — Customer signup
  */
 export const register = async (req, res, next) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password, confirmPassword } = req.body;
+    const normalizedEmail = String(email || '').trim().toLowerCase();
 
-    const existing = await User.findOne({ email });
+    if (confirmPassword !== undefined && password !== confirmPassword) {
+      return res.status(400).json({ success: false, error: 'Passwords do not match.' });
+    }
+
+    const existing = await User.findOne({ email: normalizedEmail });
     if (existing) {
       return res.status(400).json({ success: false, error: 'Email already registered.' });
     }
 
-    const user = await User.create({ name, email, password });
+    // Explicitly assign role: 'customer' — never allow role escalation from req.body
+    const user = await User.create({
+      name: String(name || '').trim(),
+      email: normalizedEmail,
+      password,
+      role: 'customer',
+    });
 
     // Generate verification token and send email
     const verifyToken = user.createVerificationToken();
     await user.save({ validateBeforeSave: false });
 
     try {
-      const verifyUrl = `${process.env.CLIENT_URL}/verify-email/${verifyToken}`;
+      const verifyUrl = `${getFrontendUrl()}/verify-email/${verifyToken}`;
       await sendVerificationEmail(user.email, user.name, verifyUrl);
     } catch (emailErr) {
       console.error('Verification email failed:', emailErr.message);
@@ -243,22 +260,26 @@ export const updateProfile = async (req, res, next) => {
 };
 
 /**
- * POST /api/auth/forgot-password
+ * POST /api/auth/forgot-password — Customer forgot password
  */
 export const forgotPassword = async (req, res, next) => {
   try {
-    const { email } = req.body;
-    const user = await User.findOne({ email });
+    const normalizedEmail = String(req.body.email || '').trim().toLowerCase();
+    // Strictly restrict customer password recovery to customer accounts
+    const user = await User.findOne({ email: normalizedEmail, role: 'customer' });
 
     if (!user) {
-      // Don't reveal if email exists
-      return res.json({ success: true, message: 'If that email exists, a reset link has been sent.' });
+      // Generic response prevents email enumeration and role probing
+      return res.json({
+        success: true,
+        message: 'If an account with that email exists, a password reset link has been sent.',
+      });
     }
 
     const resetToken = user.createResetToken();
     await user.save({ validateBeforeSave: false });
 
-    const resetUrl = `${process.env.CLIENT_URL}/reset-password/${resetToken}`;
+    const resetUrl = `${getFrontendUrl()}/reset-password/${resetToken}`;
 
     try {
       await sendPasswordResetEmail(user.email, user.name, resetUrl);
@@ -266,42 +287,54 @@ export const forgotPassword = async (req, res, next) => {
       user.resetPasswordToken = undefined;
       user.resetPasswordExpires = undefined;
       await user.save({ validateBeforeSave: false });
-      return res.status(500).json({ success: false, error: 'Failed to send reset email.' });
+      return res.status(500).json({ success: false, error: 'Failed to send reset email. Please try again later.' });
     }
 
-    res.json({ success: true, message: 'If that email exists, a reset link has been sent.' });
+    res.json({
+      success: true,
+      message: 'If an account with that email exists, a password reset link has been sent.',
+    });
   } catch (error) {
     next(error);
   }
 };
 
 /**
- * POST /api/auth/reset-password/:token
+ * POST /api/auth/reset-password/:token — Customer reset password
  */
 export const resetPassword = async (req, res, next) => {
   try {
-    const hashedToken = crypto.createHash('sha256').update(req.params.token).digest('hex');
+    const { password, confirmPassword } = req.body;
 
+    if (!password || String(password).length < 6) {
+      return res.status(400).json({ success: false, error: 'Password must be at least 6 characters.' });
+    }
+
+    if (confirmPassword !== undefined && password !== confirmPassword) {
+      return res.status(400).json({ success: false, error: 'Passwords do not match.' });
+    }
+
+    const hashedToken = crypto.createHash('sha256').update(String(req.params.token)).digest('hex');
+
+    // Strictly restrict to customer role; enforce expiration & single-use token
     const user = await User.findOne({
       resetPasswordToken: hashedToken,
       resetPasswordExpires: { $gt: Date.now() },
+      role: 'customer',
     });
 
     if (!user) {
       return res.status(400).json({ success: false, error: 'Invalid or expired reset token.' });
     }
 
-    user.password = req.body.password;
+    user.password = password;
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
     await user.save();
 
-    const token = generateToken(user._id);
-
     res.json({
       success: true,
-      token,
-      message: 'Password reset successful.',
+      message: 'Password reset successful. Please sign in with your new password.',
     });
   } catch (error) {
     next(error);

@@ -78,7 +78,23 @@ const authLimiter = rateLimit({
 });
 app.use(['/api/auth/login', '/auth/login'], authLimiter);
 app.use(['/api/auth/register', '/auth/register'], authLimiter);
-app.use(['/api/auth/forgot-password', '/auth/forgot-password'], authLimiter);
+
+// Dedicated stricter rate limit for password recovery and initial admin setup
+const recoveryLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many password recovery or setup attempts, please try again after 15 minutes.' },
+});
+app.use([
+  '/api/auth/forgot-password',
+  '/auth/forgot-password',
+  '/api/admin/forgot-password',
+  '/admin/forgot-password',
+  '/api/admin/setup',
+  '/admin/setup',
+], recoveryLimiter);
 
 // Body parsing
 app.use(express.json({ limit: '10mb' }));

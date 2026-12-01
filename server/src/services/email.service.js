@@ -90,14 +90,59 @@ export const sendVerificationEmail = async (email, name, verifyUrl) => {
 
 export const sendPasswordResetEmail = async (email, name, resetUrl) => {
   const html = baseTemplate(`
-    <h2>Password Reset Request</h2>
-    <p>Hi ${name}, we received a request to reset your password.</p>
+    <h2>Reset Your SnapDent Password</h2>
+    <p>Hi ${name},</p>
+    <p>We received a request to reset the password for your SnapDent India customer account. Click the button below to choose a new password:</p>
     <p style="text-align: center; margin: 32px 0;">
       <a href="${resetUrl}" class="btn">Reset Password</a>
     </p>
-    <p style="font-size: 13px; color: #94a3b8;">This link expires in 1 hour. If you didn't request a reset, please ignore this email.</p>
+    <p style="font-size: 13px; color: #475569;">If the button doesn&apos;t work, copy and paste this link into your browser:</p>
+    <p style="font-size: 12px; color: #1A3673; word-break: break-all;">${resetUrl}</p>
+    <div style="margin-top: 24px; padding: 14px 16px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px;">
+      <p style="margin: 0 0 6px; font-size: 13px; font-weight: 700; color: #9a3412;">⏰ This link expires in 15 minutes</p>
+      <p style="margin: 0; font-size: 13px; color: #9a3412;">For your security, this password reset link can only be used once.</p>
+    </div>
+    <p style="font-size: 13px; color: #64748b; margin-top: 20px;">
+      If you did not request a password reset, please ignore this email or contact our support team immediately—your password will remain unchanged.
+    </p>
   `);
-  await sendEmail(email, 'Reset your SnapDent India password', html);
+  await sendEmail(email, 'Reset your SnapDent India password (Expires in 15 mins)', html);
+};
+
+export const sendAdminPasswordResetEmail = async (email, name, resetUrl) => {
+  const html = baseTemplate(`
+    <h2>Admin Password Reset Request</h2>
+    <p>Hello ${name},</p>
+    <p>A password reset was requested for your <strong>SnapDent India Administrator</strong> account. Click the button below to set a new admin password:</p>
+    <p style="text-align: center; margin: 32px 0;">
+      <a href="${resetUrl}" class="btn">Reset Admin Password</a>
+    </p>
+    <p style="font-size: 13px; color: #475569;">If the button doesn&apos;t work, copy and paste this link into your browser:</p>
+    <p style="font-size: 12px; color: #1A3673; word-break: break-all;">${resetUrl}</p>
+    <div style="margin-top: 24px; padding: 14px 16px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px;">
+      <p style="margin: 0 0 6px; font-size: 13px; font-weight: 700; color: #991b1b;">🔒 Admin Security Notice — Expires in 15 minutes</p>
+      <p style="margin: 0; font-size: 13px; color: #991b1b;">This single-use link expires in 15 minutes. After resetting your password, all existing admin sessions will be signed out.</p>
+    </div>
+    <p style="font-size: 13px; color: #64748b; margin-top: 20px;">
+      If you did not initiate this request, do not click the link and review your administrator account security immediately.
+    </p>
+  `);
+  await sendEmail(email, 'SnapDent Admin — Password Reset Request (15 min expiry)', html);
+};
+
+export const sendAdminSetupConfirmationEmail = async (email, name, adminLoginUrl) => {
+  const html = baseTemplate(`
+    <h2>Admin Account Initialized</h2>
+    <p>Hello ${name},</p>
+    <p>Your <strong>SnapDent India Administrator</strong> account has been successfully created and the initial setup endpoint is now permanently locked.</p>
+    <p style="text-align: center; margin: 32px 0;">
+      <a href="${adminLoginUrl}" class="btn">Sign In to Admin Panel</a>
+    </p>
+    <p style="font-size: 13px; color: #64748b;">
+      If you did not authorize this administrator initialization, review your server and database access immediately.
+    </p>
+  `);
+  await sendEmail(email, 'SnapDent Admin Account Initialized', html);
 };
 
 export const sendOrderConfirmationEmail = async (email, name, order, invoiceBuffer = null) => {

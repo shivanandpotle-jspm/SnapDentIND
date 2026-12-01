@@ -27,6 +27,10 @@ export const protect = async (req, res, next) => {
       return res.status(403).json({ success: false, error: 'Account is disabled. Contact admin.' });
     }
 
+    if (user.changedPasswordAfter && user.changedPasswordAfter(decoded.iat)) {
+      return res.status(401).json({ success: false, error: 'Password was recently changed. Please log in again.' });
+    }
+
     req.user = user;
     next();
   } catch (error) {

@@ -7,6 +7,7 @@ import './Auth.css';
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -56,14 +57,26 @@ export default function Login() {
           </div>
           <div className="auth-field-group">
             <label className="auth-label">Password</label>
-            <input 
-              type="password" 
-              className="auth-input" 
-              placeholder="••••••••" 
-              required
-              value={password} 
-              onChange={e => setPassword(e.target.value)} 
-            />
+            <div className="auth-input-wrap">
+              <input 
+                type={showPassword ? 'text' : 'password'} 
+                className="auth-input" 
+                placeholder="••••••••" 
+                required
+                value={password} 
+                onChange={e => setPassword(e.target.value)} 
+              />
+              <button
+                type="button"
+                className="auth-password-toggle"
+                onClick={() => setShowPassword(p => !p)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
+                  {showPassword ? 'visibility_off' : 'visibility'}
+                </span>
+              </button>
+            </div>
           </div>
           <div className="auth-field-group auth-options">
             <label className="auth-remember">

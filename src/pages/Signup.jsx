@@ -6,6 +6,8 @@ import './Auth.css';
 
 export default function Signup() {
   const [formData, setFormData] = useState({ name: '', email: '', password: '', confirm: '' });
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -15,6 +17,11 @@ export default function Signup() {
     e.preventDefault();
     setError('');
 
+    if (formData.password.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
+
     if (formData.password !== formData.confirm) {
       setError('Passwords do not match');
       return;
@@ -22,7 +29,7 @@ export default function Signup() {
 
     setLoading(true);
     try {
-      const data = await registerUser(formData.name, formData.email, formData.password);
+      const data = await registerUser(formData.name, formData.email, formData.password, formData.confirm);
       login(data.token, data.user);
       navigate('/');
     } catch (err) {
@@ -71,25 +78,50 @@ export default function Signup() {
           </div>
           <div className="auth-field-group">
             <label className="auth-label">Password</label>
-            <input 
-              type="password" 
-              className="auth-input" 
-              placeholder="Create a password" 
-              required
-              value={formData.password} 
-              onChange={e => setFormData({...formData, password: e.target.value})} 
-            />
+            <div className="auth-input-wrap">
+              <input 
+                type={showPassword ? 'text' : 'password'} 
+                className="auth-input" 
+                placeholder="Create a password (min. 6 characters)" 
+                required
+                minLength={6}
+                value={formData.password} 
+                onChange={e => setFormData({...formData, password: e.target.value})} 
+              />
+              <button
+                type="button"
+                className="auth-password-toggle"
+                onClick={() => setShowPassword(p => !p)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
+                  {showPassword ? 'visibility_off' : 'visibility'}
+                </span>
+              </button>
+            </div>
           </div>
           <div className="auth-field-group">
             <label className="auth-label">Confirm Password</label>
-            <input 
-              type="password" 
-              className="auth-input" 
-              placeholder="Confirm your password" 
-              required
-              value={formData.confirm} 
-              onChange={e => setFormData({...formData, confirm: e.target.value})} 
-            />
+            <div className="auth-input-wrap">
+              <input 
+                type={showConfirm ? 'text' : 'password'} 
+                className="auth-input" 
+                placeholder="Confirm your password" 
+                required
+                value={formData.confirm} 
+                onChange={e => setFormData({...formData, confirm: e.target.value})} 
+              />
+              <button
+                type="button"
+                className="auth-password-toggle"
+                onClick={() => setShowConfirm(p => !p)}
+                aria-label={showConfirm ? 'Hide password' : 'Show password'}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
+                  {showConfirm ? 'visibility_off' : 'visibility'}
+                </span>
+              </button>
+            </div>
           </div>
           <div className="auth-field-group">
             <button type="submit" className="btn btn-primary" style={{ width: '100%', height: '52px', marginTop: '10px' }} disabled={loading}>
