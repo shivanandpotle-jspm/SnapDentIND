@@ -17,6 +17,12 @@ const getFrontendUrl = () =>
     .trim()
     .replace(/\/$/, '');
 
+const constantTimeEqual = (a, b) => {
+  const hashA = crypto.createHash('sha256').update(String(a || '')).digest();
+  const hashB = crypto.createHash('sha256').update(String(b || '')).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+};
+
 const logAudit = async ({ actorId, targetId = null, action, metadata = {}, req }) => {
   try {
     await AdminAuditLog.create({
@@ -85,6 +91,106 @@ const countOtherActiveSuperAdmins = async (excludeUserId) => {
     isActive: { $ne: false },
     $or: [{ adminStatus: 'active' }, { adminStatus: { $exists: false } }],
   });
+};
+
+/**
+ * GET /api/admin/admins/super-admin-status — Check if a Super Admin already exists
+ */
+export const getSuperAdminStatus = async (req, res, next) => {
+  try {
+    const superAdminExists = Boolean(
+      await User.exists({
+        role: 'admin',
+        adminRole: 'super_admin',
+        adminStatus: { $ne: 'removed' },
+      })
+    );
+    res.json({
+      success: true,
+      superAdminExists,
+      secretConfigured: Boolean(process.env.ADMIN_SETUP_SECRET),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/admin/admins/claim-super-admin — One-time migration of primary admin to Super Admin
+ * Protected by ADMIN_SETUP_SECRET and permanently disabled once any Super Admin exists.
+ */
+export const claimSuperAdmin = async (req, res, next) => {
+  try {
+    const expectedSecret = process.env.ADMIN_SETUP_SECRET;
+    if (!expectedSecret) {
+      return res.status(503).json({
+        success: false,
+        error: 'ADMIN_SETUP_SECRET is not configured in the server environment variables.',
+      });
+    }
+
+    const superAdminExists = await User.exists({
+      role: 'admin',
+      adminRole: 'super_admin',
+      adminStatus: { $ne: 'removed' },
+    });
+    if (superAdminExists) {
+      return res.status(403).json({
+        success: false,
+        error: 'A Super Admin already exists. One-time migration is permanently disabled.',
+      });
+    }
+
+    if (req.user.role !== 'admin' || (req.user.adminRole && req.user.adminRole !== 'admin')) {
+      return res.status(403).json({
+        success: false,
+        error: 'Only the legacy primary admin account can claim Super Admin.',
+      });
+    }
+
+    const providedSecret = req.headers?.['x-setup-secret'] || req.body?.setupSecret;
+    if (!providedSecret || !constantTimeEqual(providedSecret, expectedSecret)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Invalid ADMIN_SETUP_SECRET.',
+      });
+    }
+
+    const admin = await User.findById(req.user._id);
+    admin.adminRole = 'super_admin';
+    admin.adminStatus = 'active';
+    admin.isActive = true;
+    admin.permissions = [...ALL_ADMIN_PERMISSIONS];
+    await admin.save({ validateBeforeSave: false });
+
+    await logAudit({
+      actorId: admin._id,
+      targetId: admin._id,
+      action: 'ADMIN_ROLE_CHANGED',
+      metadata: {
+        email: admin.email,
+        adminRole: 'super_admin',
+        reason: 'Primary admin migrated to Super Admin',
+      },
+      req,
+    });
+
+    res.json({
+      success: true,
+      message: 'You have been promoted to Super Admin! Admin Management is now unlocked.',
+      user: {
+        id: admin._id,
+        name: admin.name,
+        email: admin.email,
+        role: admin.role,
+        adminRole: 'super_admin',
+        adminStatus: 'active',
+        permissions: [...ALL_ADMIN_PERMISSIONS],
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
 };
 
 /**

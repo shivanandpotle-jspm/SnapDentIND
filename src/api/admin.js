@@ -6,6 +6,8 @@ export const getSettings = () => get('/admin/settings');
 export const updateSettings = (data) => put('/admin/settings', data);
 
 // Multi-admin management & invitations
+export const getSuperAdminStatus = () => get('/admin/admins/super-admin-status');
+export const claimSuperAdmin = (setupSecret) => post('/admin/admins/claim-super-admin', { setupSecret });
 export const getAdminPermissions = () => get('/admin/admins/permissions');
 export const getAdmins = (params = '') => get(`/admin/admins${params ? '?' + params : ''}`);
 export const inviteAdmin = (data) => post('/admin/admins/invite', data);

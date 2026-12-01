@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
+  claimSuperAdmin,
   getAdminPermissions,
   getAdmins,
   inviteAdmin,
@@ -52,8 +53,10 @@ const STATUS_BADGE_CLASS = {
   removed: 'admin-badge--inactive',
 };
 
-export default function AdminManagementTab({ showToast }) {
-  const { user: currentUser, isSuperAdmin } = useAuth();
+export default function AdminManagementTab({ showToast, bootstrapInfo }) {
+  const { user: currentUser, isSuperAdmin, setUser } = useAuth();
+  const [claimSecret, setClaimSecret] = useState('');
+  const [claiming, setClaiming] = useState(false);
   const [admins, setAdmins] = useState([]);
   const [roles, setRoles] = useState([]);
   const [allPermissions, setAllPermissions] = useState([]);
@@ -275,7 +278,74 @@ export default function AdminManagementTab({ showToast }) {
     }
   };
 
+  const handleClaimSuperAdmin = async (e) => {
+    e.preventDefault();
+    if (claiming || !claimSecret.trim()) return;
+    setClaiming(true);
+    try {
+      const res = await claimSuperAdmin(claimSecret.trim());
+      if (res?.user) {
+        setUser(res.user);
+      }
+      showToast(res.message || 'Promoted to Super Admin!', 'success');
+    } catch (err) {
+      showToast(err.message || 'Failed to claim Super Admin', 'error');
+    } finally {
+      setClaiming(false);
+    }
+  };
+
   if (!isSuperAdmin) {
+    if (bootstrapInfo?.checked && !bootstrapInfo.superAdminExists) {
+      return (
+        <div className="admin-form-card animate-fade-in-up" style={{ maxWidth: 620, margin: '0 auto' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+            <span className="material-symbols-outlined" style={{ fontSize: 34, color: 'var(--admin-accent)' }}>
+              shield_person
+            </span>
+            <div>
+              <h3 style={{ border: 'none', padding: 0, margin: 0 }}>Activate Super Admin Access</h3>
+              <p style={{ margin: '4px 0 0', fontSize: 13, color: '#64748b' }}>
+                One-time setup to promote your primary administrator account ({currentUser?.email}) to Super Admin
+              </p>
+            </div>
+          </div>
+
+          {!bootstrapInfo.secretConfigured ? (
+            <div style={{ padding: 16, borderRadius: 10, background: '#fff7ed', border: '1px solid #fed7aa', color: '#9a3412', fontSize: 13, lineHeight: 1.6 }}>
+              <strong>Setup Secret Required on Server:</strong>
+              <ol style={{ margin: '8px 0 0', paddingLeft: 18 }}>
+                <li>Open your Render dashboard &rarr; <strong>snapdent-backend</strong> &rarr; <strong>Environment</strong>.</li>
+                <li>Add environment variable <code>ADMIN_SETUP_SECRET</code> with a secret passphrase and save changes.</li>
+                <li>Reload this page and enter that secret below to unlock <strong>Invite Admin</strong> &amp; role management.</li>
+              </ol>
+            </div>
+          ) : (
+            <form onSubmit={handleClaimSuperAdmin}>
+              <div className="admin-form-group">
+                <label className="admin-form-label">Server Setup Secret (ADMIN_SETUP_SECRET)</label>
+                <input
+                  type="password"
+                  className="admin-form-input"
+                  placeholder="Enter your ADMIN_SETUP_SECRET"
+                  required
+                  value={claimSecret}
+                  onChange={(e) => setClaimSecret(e.target.value)}
+                />
+                <div className="admin-form-hint">
+                  Once promoted, this one-time migration option permanently disables itself.
+                </div>
+              </div>
+              <button type="submit" className="admin-btn admin-btn--primary" disabled={claiming}>
+                <span className="material-symbols-outlined" style={{ fontSize: 18 }}>verified_user</span>
+                {claiming ? 'Promoting...' : 'Promote My Account to Super Admin'}
+              </button>
+            </form>
+          )}
+        </div>
+      );
+    }
+
     return (
       <div className="admin-form-card animate-fade-in-up" style={{ textAlign: 'center', padding: 48 }}>
         <span className="material-symbols-outlined" style={{ fontSize: 48, color: '#94a3b8', marginBottom: 12 }}>

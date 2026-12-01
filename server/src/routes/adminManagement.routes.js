@@ -4,6 +4,8 @@ import { validate } from '../middleware/validate.js';
 import { protect, adminOnly } from '../middleware/auth.js';
 import { requireSuperAdmin } from '../middleware/permissions.js';
 import {
+  getSuperAdminStatus,
+  claimSuperAdmin,
   getPermissionMetadata,
   listAdmins,
   inviteAdmin,
@@ -27,6 +29,10 @@ router.post('/accept-invitation/:token', [
   body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
   validate,
 ], acceptInvitation);
+
+// One-time migration endpoints for primary admin when no Super Admin exists yet
+router.get('/super-admin-status', protect, adminOnly, getSuperAdminStatus);
+router.post('/claim-super-admin', protect, adminOnly, claimSuperAdmin);
 
 // All admin management endpoints require Super Admin authorization
 router.use(protect, adminOnly, requireSuperAdmin);

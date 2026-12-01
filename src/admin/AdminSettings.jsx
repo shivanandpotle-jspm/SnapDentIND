@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore, updateStore } from '../store';
 import { useAuth } from '../context/AuthContext';
+import { getSuperAdminStatus } from '../api/admin';
 import AdminManagementTab from './AdminManagementTab';
 
 const TABS = [
@@ -9,15 +10,36 @@ const TABS = [
   { id: 'payment', label: 'Payment Gateways', icon: 'payments', perm: 'payment:manage' },
   { id: 'shipping', label: 'Shipping Methods', icon: 'local_shipping' },
   { id: 'notifications', label: 'Notifications', icon: 'notifications' },
-  { id: 'admins', label: 'Admin Management', icon: 'manage_accounts', superAdminOnly: true },
+  { id: 'admins', label: 'Admin Management', icon: 'manage_accounts', superAdminOrBootstrap: true },
 ];
 
 export default function AdminSettings() {
   const store = useStore();
-  const { isSuperAdmin, hasPermission } = useAuth();
+  const { user, isSuperAdmin, hasPermission } = useAuth();
   const [activeTab, setActiveTab] = useState('general');
   const [toast, setToast] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [bootstrapInfo, setBootstrapInfo] = useState({ checked: false, superAdminExists: true, secretConfigured: false });
+
+  useEffect(() => {
+    if (isSuperAdmin) {
+      setBootstrapInfo({ checked: true, superAdminExists: true, secretConfigured: true });
+      return;
+    }
+    if (user?.role === 'admin' && (!user?.adminRole || user?.adminRole === 'admin')) {
+      getSuperAdminStatus()
+        .then((res) => {
+          setBootstrapInfo({
+            checked: true,
+            superAdminExists: Boolean(res?.superAdminExists),
+            secretConfigured: Boolean(res?.secretConfigured),
+          });
+        })
+        .catch(() => {
+          setBootstrapInfo({ checked: true, superAdminExists: true, secretConfigured: false });
+        });
+    }
+  }, [user, isSuperAdmin]);
 
   const showToast = useCallback((msg, type = 'success') => {
     setToast({ msg, type });
@@ -77,7 +99,9 @@ export default function AdminSettings() {
 
       <div className="admin-tabs">
         {TABS.filter((t) => {
-          if (t.superAdminOnly && !isSuperAdmin) return false;
+          if (t.superAdminOrBootstrap) {
+            return isSuperAdmin || (bootstrapInfo.checked && !bootstrapInfo.superAdminExists);
+          }
           if (t.perm && !isSuperAdmin && !hasPermission(t.perm)) return false;
           return true;
         }).map(tab => (
@@ -298,7 +322,7 @@ export default function AdminSettings() {
       )}
 
       {activeTab === 'admins' && (
-        <AdminManagementTab showToast={showToast} />
+        <AdminManagementTab showToast={showToast} bootstrapInfo={bootstrapInfo} />
       )}
 
       {toast && createPortal(
