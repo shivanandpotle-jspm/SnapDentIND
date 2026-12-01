@@ -1,19 +1,28 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore, updateStore } from '../store';
+import { useAuth } from '../context/AuthContext';
+import AdminManagementTab from './AdminManagementTab';
 
 const TABS = [
   { id: 'general', label: 'General', icon: 'storefront' },
-  { id: 'payment', label: 'Payment Gateways', icon: 'payments' },
+  { id: 'payment', label: 'Payment Gateways', icon: 'payments', perm: 'payment:manage' },
   { id: 'shipping', label: 'Shipping Methods', icon: 'local_shipping' },
   { id: 'notifications', label: 'Notifications', icon: 'notifications' },
+  { id: 'admins', label: 'Admin Management', icon: 'manage_accounts', superAdminOnly: true },
 ];
 
 export default function AdminSettings() {
   const store = useStore();
+  const { isSuperAdmin, hasPermission } = useAuth();
   const [activeTab, setActiveTab] = useState('general');
   const [toast, setToast] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  const showToast = useCallback((msg, type = 'success') => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3200);
+  }, []);
 
   const [settings, setSettings] = useState({
     storeName: 'SnapDent India',
@@ -56,16 +65,22 @@ export default function AdminSettings() {
       <div className="admin-page-header">
         <div>
           <h1>Settings</h1>
-          <p>Configure platform preferences and store rules</p>
+          <p>Configure platform preferences, store rules, and administrators</p>
         </div>
-        <button className="admin-btn admin-btn--primary" onClick={handleSave} disabled={isSaving}>
-          <span className="material-symbols-outlined">save</span>
-          {isSaving ? 'Saving...' : 'Save Settings'}
-        </button>
+        {activeTab !== 'admins' && (
+          <button className="admin-btn admin-btn--primary" onClick={handleSave} disabled={isSaving}>
+            <span className="material-symbols-outlined">save</span>
+            {isSaving ? 'Saving...' : 'Save Settings'}
+          </button>
+        )}
       </div>
 
       <div className="admin-tabs">
-        {TABS.map(tab => (
+        {TABS.filter((t) => {
+          if (t.superAdminOnly && !isSuperAdmin) return false;
+          if (t.perm && !isSuperAdmin && !hasPermission(t.perm)) return false;
+          return true;
+        }).map(tab => (
           <button
             key={tab.id}
             type="button"
@@ -282,8 +297,15 @@ export default function AdminSettings() {
         </div>
       )}
 
+      {activeTab === 'admins' && (
+        <AdminManagementTab showToast={showToast} />
+      )}
+
       {toast && createPortal(
-        <div className={`admin-toast admin-toast--${toast.type}`}><span className="material-symbols-outlined">check_circle</span>{toast.msg}</div>,
+        <div className={`admin-toast admin-toast--${toast.type}`}>
+          <span className="material-symbols-outlined">{toast.type === 'error' ? 'error' : 'check_circle'}</span>
+          {toast.msg}
+        </div>,
         document.body
       )}
     </>

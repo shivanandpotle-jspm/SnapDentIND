@@ -73,12 +73,12 @@ export const protect = async (req, res, next) => {
       return res.status(401).json({ success: false, error: 'User no longer exists.' });
     }
 
-    if (user.isActive === false) {
-      return res.status(403).json({ success: false, error: 'Account is disabled. Contact admin.' });
+    if (user.isActive === false || (user.role === 'admin' && (user.adminStatus === 'suspended' || user.adminStatus === 'removed' || user.adminStatus === 'pending'))) {
+      return res.status(403).json({ success: false, error: 'Account is disabled or suspended. Contact Super Admin.' });
     }
 
     if (user.changedPasswordAfter && user.changedPasswordAfter(decoded.iat)) {
-      return res.status(401).json({ success: false, error: 'Password was recently changed. Please log in again.' });
+      return res.status(401).json({ success: false, error: 'Session is no longer valid. Please log in again.' });
     }
 
     req.user = user;

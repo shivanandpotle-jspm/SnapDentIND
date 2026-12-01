@@ -72,19 +72,29 @@ export function AuthProvider({ children }) {
 
   const isAuthenticated = !!user;
   const isAdmin = user?.role === 'admin';
+  const isSuperAdmin = user?.role === 'admin' && user?.adminRole === 'super_admin';
   const isVendor = user?.role === 'vendor';
 
   const defaultVendorPerms = ['product:create', 'product:view', 'product:update'];
 
   const hasPermission = (perm) => {
     if (!user) return false;
-    if (user.role === 'admin') return true;
+    if (isSuperAdmin) return true;
+    if (user.role === 'admin') {
+      const perms = Array.isArray(user.permissions) ? user.permissions : [];
+      return perms.includes(perm);
+    }
     const perms = user.permissions?.length > 0 ? user.permissions : (user.role === 'vendor' ? defaultVendorPerms : []);
     return perms.includes(perm);
   };
 
+  const hasAnyPermission = (...perms) => {
+    if (!perms || perms.length === 0) return true;
+    return perms.some((p) => hasPermission(p));
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, isAuthenticated, isAdmin, isVendor, hasPermission, setUser }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, isAuthenticated, isAdmin, isSuperAdmin, isVendor, hasPermission, hasAnyPermission, setUser }}>
       {children}
     </AuthContext.Provider>
   );

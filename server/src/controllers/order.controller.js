@@ -6,6 +6,7 @@ import getRazorpay from '../config/razorpay.js';
 import { sendOrderConfirmationEmail, sendOrderStatusEmail } from '../services/email.service.js';
 import { generateInvoicePDF } from '../utils/invoice.js';
 import ContactMessage from '../models/ContactMessage.js';
+import { getPermissions } from '../middleware/permissions.js';
 
 /**
  * POST /api/orders — Create order + Razorpay payment order
@@ -224,8 +225,8 @@ export const getOrder = async (req, res, next) => {
     if (!order) {
       return res.status(404).json({ success: false, error: 'Order not found.' });
     }
-    // Ensure user can only see their own order (unless admin)
-    if (req.user.role !== 'admin' && order.user._id.toString() !== req.user._id.toString()) {
+    const canViewAsAdmin = req.user.role === 'admin' && getPermissions(req.user).includes('order:view');
+    if (!canViewAsAdmin && order.user._id.toString() !== req.user._id.toString()) {
       return res.status(403).json({ success: false, error: 'Not authorized.' });
     }
     res.json({ success: true, order });
@@ -278,8 +279,8 @@ export const downloadInvoice = async (req, res, next) => {
       return res.status(404).json({ success: false, error: 'Order not found.' });
     }
     
-    // Ensure user can only download their own invoice (unless admin)
-    if (req.user.role !== 'admin' && order.user._id.toString() !== req.user._id.toString()) {
+    const canDownloadAsAdmin = req.user.role === 'admin' && getPermissions(req.user).includes('order:view');
+    if (!canDownloadAsAdmin && order.user._id.toString() !== req.user._id.toString()) {
       return res.status(403).json({ success: false, error: 'Not authorized.' });
     }
 

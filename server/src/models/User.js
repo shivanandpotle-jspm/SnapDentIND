@@ -30,7 +30,7 @@ const userSchema = new mongoose.Schema({
   },
   password: {
     type: String,
-    required: [true, 'Password is required'],
+    required: [function () { return this.adminStatus !== 'pending'; }, 'Password is required'],
     minlength: [6, 'Password must be at least 6 characters'],
     select: false, // Don't return password by default
   },
@@ -80,6 +80,30 @@ const userSchema = new mongoose.Schema({
   permissions: [{
     type: String,
   }],
+  adminRole: {
+    type: String,
+    enum: ['super_admin', 'admin', 'product_manager', 'order_manager', 'support_manager', 'custom'],
+    default: 'admin',
+  },
+  adminStatus: {
+    type: String,
+    enum: ['active', 'pending', 'suspended', 'removed'],
+    default: 'active',
+  },
+  invitedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null,
+  },
+  invitationTokenHash: String,
+  invitationExpires: Date,
+  invitationAcceptedAt: Date,
+  invitationRevokedAt: Date,
+  lastLogin: {
+    type: Date,
+    default: null,
+  },
+  sessionInvalidatedAt: Date,
   isActive: {
     type: Boolean,
     default: true,
@@ -116,16 +140,30 @@ userSchema.pre('save', async function (next) {
 
 // Compare password
 userSchema.methods.comparePassword = async function (candidatePassword) {
+  if (!this.password) return false;
   return bcrypt.compare(candidatePassword, this.password);
 };
 
-// Check if password was changed after JWT was issued
+// Check if password was changed or session was invalidated after JWT was issued
 userSchema.methods.changedPasswordAfter = function (jwtTimestamp) {
-  if (this.passwordChangedAt) {
-    const changedTimestamp = Math.floor(this.passwordChangedAt.getTime() / 1000);
-    return jwtTimestamp < changedTimestamp;
+  const cutoffMs = Math.max(
+    this.passwordChangedAt ? this.passwordChangedAt.getTime() : 0,
+    this.sessionInvalidatedAt ? this.sessionInvalidatedAt.getTime() : 0
+  );
+  if (cutoffMs > 0) {
+    const cutoffSec = Math.floor(cutoffMs / 1000);
+    return jwtTimestamp < cutoffSec;
   }
   return false;
+};
+
+// Generate secure admin invitation token (24-hour expiration)
+userSchema.methods.createInvitationToken = function () {
+  const token = crypto.randomBytes(32).toString('hex');
+  this.invitationTokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  this.invitationExpires = Date.now() + 24 * 60 * 60 * 1000; // 24 hours
+  this.invitationRevokedAt = undefined;
+  return token;
 };
 
 // Generate email verification token

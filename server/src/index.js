@@ -105,6 +105,12 @@ app.use([
   '/admin/forgot-password',
   '/api/admin/setup',
   '/admin/setup',
+  '/api/admin/admins/invite',
+  '/admin/admins/invite',
+  '/api/admin/admins/resend-invitation',
+  '/admin/admins/resend-invitation',
+  '/api/admin/admins/accept-invitation',
+  '/admin/admins/accept-invitation',
 ], recoveryLimiter);
 
 // Body parsing

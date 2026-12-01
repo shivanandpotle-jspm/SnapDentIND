@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { protect, adminOnly } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/permissions.js';
 import {
   getVendors, getVendor, createVendor, updateVendor,
   updateVendorPermissions, deleteVendor, approveVendor, rejectVendor,
@@ -7,8 +8,8 @@ import {
 
 const router = Router();
 
-// All vendor management routes are admin-only
-router.use(protect, adminOnly);
+// All vendor management routes require admin + vendor:manage permission
+router.use(protect, adminOnly, requirePermission('vendor:manage'));
 
 router.get('/', getVendors);
 router.get('/:id', getVendor);

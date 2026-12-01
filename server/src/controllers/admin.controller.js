@@ -7,6 +7,7 @@ import {
   sendAdminPasswordResetEmail,
   sendAdminSetupConfirmationEmail,
 } from '../services/email.service.js';
+import { ADMIN_ROLE_PERMISSIONS } from '../middleware/permissions.js';
 
 const getFrontendUrl = () =>
   (process.env.FRONTEND_URL || process.env.CLIENT_URL || 'https://snapdent.in')
@@ -104,6 +105,9 @@ export const setupInitialAdmin = async (req, res, next) => {
       email: normalizedEmail,
       password,
       role: 'admin',
+      adminRole: 'super_admin',
+      adminStatus: 'active',
+      permissions: [...ADMIN_ROLE_PERMISSIONS.super_admin],
       isVerified: true,
       isActive: true,
     });

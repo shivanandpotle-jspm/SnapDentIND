@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { protect } from '../middleware/auth.js';
-import { requireRole } from '../middleware/permissions.js';
+import { protect, optionalAuth } from '../middleware/auth.js';
+import { requireRole, requirePermission } from '../middleware/permissions.js';
 import {
   getTestimonials,
   createTestimonial,
@@ -10,23 +10,9 @@ import {
 
 const router = Router();
 
-// Optional auth for GET: if admin token is sent, disabled reviews are also returned
-const optionalAuth = async (req, res, next) => {
-  try {
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      await protect(req, res, () => next());
-    } else {
-      next();
-    }
-  } catch (err) {
-    next();
-  }
-};
-
 router.get('/', optionalAuth, getTestimonials);
-router.post('/', protect, requireRole('admin'), createTestimonial);
-router.put('/:id', protect, requireRole('admin'), updateTestimonial);
-router.delete('/:id', protect, requireRole('admin'), deleteTestimonial);
+router.post('/', protect, requireRole('admin'), requirePermission('review:manage'), createTestimonial);
+router.put('/:id', protect, requireRole('admin'), requirePermission('review:manage'), updateTestimonial);
+router.delete('/:id', protect, requireRole('admin'), requirePermission('review:manage'), deleteTestimonial);
 
 export default router;

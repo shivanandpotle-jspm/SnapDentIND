@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { body } from 'express-validator';
 import { validate } from '../middleware/validate.js';
 import { protect, adminOnly } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/permissions.js';
 import { submitContact, getMessages, markAsRead } from '../controllers/contact.controller.js';
 
 const router = Router();
@@ -14,7 +15,7 @@ router.post('/', [
   validate,
 ], submitContact);
 
-router.get('/', protect, adminOnly, getMessages);
-router.put('/:id/read', protect, adminOnly, markAsRead);
+router.get('/', protect, adminOnly, requirePermission('message:manage'), getMessages);
+router.put('/:id/read', protect, adminOnly, requirePermission('message:manage'), markAsRead);
 
 export default router;

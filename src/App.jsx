@@ -26,6 +26,7 @@ import RefundPolicy from './pages/RefundPolicyPage';
 import AdminLayout from './admin/AdminLayout';
 import AdminLogin from './admin/AdminLogin';
 import AdminSetup from './admin/AdminSetup';
+import AdminAcceptInvitation from './admin/AdminAcceptInvitation';
 import AdminForgotPassword from './admin/AdminForgotPassword';
 import AdminResetPassword from './admin/AdminResetPassword';
 import AdminDashboard from './admin/AdminDashboard';
@@ -85,6 +86,7 @@ function AppContent() {
         {/* Admin Routes */}
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/admin/setup" element={<AdminSetup />} />
+        <Route path="/admin/accept-invitation/:token" element={<AdminAcceptInvitation />} />
         <Route path="/admin/forgot-password" element={<AdminForgotPassword />} />
         <Route path="/admin/reset-password/:token" element={<AdminResetPassword />} />
         <Route path="/admin" element={<AdminLayout />}>

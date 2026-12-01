@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { body } from 'express-validator';
 import { validate } from '../middleware/validate.js';
 import { protect, adminOnly } from '../middleware/auth.js';
+import { requirePermission, requireAnyPermission, getPermissions } from '../middleware/permissions.js';
 import {
   getDashboardStats,
   getCustomers,
@@ -12,6 +13,7 @@ import {
   adminForgotPassword,
   adminResetPassword,
 } from '../controllers/admin.controller.js';
+import adminManagementRoutes from './adminManagement.routes.js';
 
 const router = Router();
 
@@ -35,12 +37,36 @@ router.post('/reset-password/:token', [
   validate,
 ], adminResetPassword);
 
-// Protected admin-only routes
+// Multi-admin management & invitation routes (accept-invitation is public; management requires Super Admin)
+router.use('/admins', adminManagementRoutes);
+
+// Protected admin-only routes with granular permission verification
 router.use(protect, adminOnly);
 
-router.get('/dashboard', getDashboardStats);
-router.get('/customers', getCustomers);
-router.get('/settings', getSettings);
-router.put('/settings', updateSettings);
+router.get(
+  '/dashboard',
+  requireAnyPermission('analytics:view', 'order:view', 'product:view', 'customer:view', 'inventory:manage'),
+  getDashboardStats
+);
+router.get('/customers', requireAnyPermission('customer:view', 'user:manage'), getCustomers);
+router.get('/settings', requireAnyPermission('settings:manage', 'payment:manage'), getSettings);
+router.put(
+  '/settings',
+  requireAnyPermission('settings:manage', 'payment:manage'),
+  (req, res, next) => {
+    const paymentKeys = ['razorpayEnabled', 'codEnabled', 'razorpayLabel', 'taxRate', 'gstin'];
+    const touchesPayment = paymentKeys.some((k) => req.body && k in req.body);
+    if (touchesPayment && !getPermissions(req.user).includes('payment:manage')) {
+      return res.status(403).json({ success: false, error: 'Permission denied: payment:manage' });
+    }
+    next();
+  },
+  updateSettings
+);
+router.put(
+  '/settings/payment',
+  requirePermission('payment:manage'),
+  updateSettings
+);
 
 export default router;

@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import User from '../models/User.js';
 import { generateToken, setAuthCookie, clearAuthCookie } from '../middleware/auth.js';
+import { getPermissions } from '../middleware/permissions.js';
 import { sendVerificationEmail, sendPasswordResetEmail } from '../services/email.service.js';
 
 const getFrontendUrl = () =>
@@ -46,6 +47,9 @@ export const register = async (req, res, next) => {
       // Don't block registration if email fails
     }
 
+    user.lastLogin = new Date();
+    await user.save({ validateBeforeSave: false });
+
     const token = generateToken(user._id);
     if (typeof res.cookie === 'function') setAuthCookie(res, token);
 
@@ -80,6 +84,9 @@ export const login = async (req, res, next) => {
     if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({ success: false, error: 'Invalid email or password.' });
     }
+
+    user.lastLogin = new Date();
+    await user.save({ validateBeforeSave: false });
 
     const token = generateToken(user._id);
     if (typeof res.cookie === 'function') setAuthCookie(res, token);
@@ -143,9 +150,27 @@ export const adminLogin = async (req, res, next) => {
       }
     }
 
+    if (user.role === 'admin') {
+      if (user.adminStatus === 'pending') {
+        return res.status(403).json({
+          success: false,
+          error: 'Please accept your administrator invitation link before signing in.',
+        });
+      }
+      if (user.adminStatus === 'suspended' || user.adminStatus === 'removed') {
+        return res.status(403).json({
+          success: false,
+          error: 'Administrator account is suspended or removed. Contact Super Admin.',
+        });
+      }
+    }
+
     if (user.isActive === false) {
       return res.status(403).json({ success: false, error: 'Account is disabled. Contact admin.' });
     }
+
+    user.lastLogin = new Date();
+    await user.save({ validateBeforeSave: false });
 
     const token = generateToken(user._id);
     if (typeof res.cookie === 'function') setAuthCookie(res, token);
@@ -158,8 +183,10 @@ export const adminLogin = async (req, res, next) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        adminRole: user.role === 'admin' ? (user.adminRole || 'admin') : undefined,
+        adminStatus: user.role === 'admin' ? (user.adminStatus || 'active') : undefined,
         companyName: user.companyName || '',
-        permissions: user.permissions || [],
+        permissions: getPermissions(user),
       },
     });
   } catch (error) {
@@ -227,8 +254,10 @@ export const getMe = async (req, res) => {
       email: user.email,
       phone: user.phone,
       role: user.role,
+      adminRole: user.role === 'admin' ? (user.adminRole || 'admin') : undefined,
+      adminStatus: user.role === 'admin' ? (user.adminStatus || 'active') : undefined,
       companyName: user.companyName || '',
-      permissions: user.permissions || [],
+      permissions: getPermissions(user),
       addresses: user.addresses,
       isVerified: user.isVerified,
       isActive: user.isActive,

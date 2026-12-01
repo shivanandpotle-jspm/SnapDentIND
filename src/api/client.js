@@ -38,7 +38,8 @@ const isProtectedPath = (pathname) => {
       pathname.startsWith('/admin/login') ||
       pathname.startsWith('/admin/setup') ||
       pathname.startsWith('/admin/forgot-password') ||
-      pathname.startsWith('/admin/reset-password')
+      pathname.startsWith('/admin/reset-password') ||
+      pathname.startsWith('/admin/accept-invitation')
     );
   }
   if (pathname.startsWith('/vendor')) {
@@ -104,6 +105,7 @@ const api = async (endpoint, options = {}) => {
 export const get = (endpoint) => api(endpoint, { method: 'GET' });
 export const post = (endpoint, body) => api(endpoint, { method: 'POST', body: JSON.stringify(body) });
 export const put = (endpoint, body) => api(endpoint, { method: 'PUT', body: JSON.stringify(body) });
+export const patch = (endpoint, body) => api(endpoint, { method: 'PATCH', body: JSON.stringify(body) });
 export const del = (endpoint) => api(endpoint, { method: 'DELETE' });
 export const upload = (endpoint, formData) => api(endpoint, { method: 'POST', body: formData });
 

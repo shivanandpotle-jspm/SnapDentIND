@@ -153,6 +153,33 @@ export const sendAdminSetupConfirmationEmail = async (email, name, adminLoginUrl
   await sendEmail(email, 'SnapDent Admin Account Initialized', html);
 };
 
+export const sendAdminInvitationEmail = async (email, { inviteeName, inviterName, roleLabel, inviteUrl, expiresHours = 24 }) => {
+  const greeting = inviteeName ? `Hello ${inviteeName},` : 'Hello,';
+  const html = baseTemplate(`
+    <h2>You&apos;re Invited to SnapDent India Admin</h2>
+    <p>${greeting}</p>
+    <p><strong>${inviterName}</strong> has invited you to join the <strong>SnapDent India</strong> Administrator Dashboard.</p>
+    <div style="margin: 20px 0; padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+      <p style="margin: 0 0 6px; font-size: 14px;"><strong>Platform:</strong> SnapDent India Admin Panel</p>
+      <p style="margin: 0; font-size: 14px;"><strong>Assigned Role:</strong> <span style="color: #1A3673; font-weight: 700;">${roleLabel}</span></p>
+    </div>
+    <p>Click the button below to set your password and activate your administrator account:</p>
+    <p style="text-align: center; margin: 32px 0;">
+      <a href="${inviteUrl}" class="btn">Accept Admin Invitation</a>
+    </p>
+    <p style="font-size: 13px; color: #475569;">If the button doesn&apos;t work, copy and paste this link into your browser:</p>
+    <p style="font-size: 12px; color: #1A3673; word-break: break-all;">${inviteUrl}</p>
+    <div style="margin-top: 24px; padding: 14px 16px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px;">
+      <p style="margin: 0 0 6px; font-size: 13px; font-weight: 700; color: #9a3412;">⏰ Single-Use Link — Expires in ${expiresHours} Hours</p>
+      <p style="margin: 0; font-size: 13px; color: #9a3412;">For security, this invitation can only be used once and will expire automatically after ${expiresHours} hours.</p>
+    </div>
+    <p style="font-size: 13px; color: #64748b; margin-top: 20px;">
+      If you were not expecting an administrator invitation from SnapDent India, please disregard this email.
+    </p>
+  `);
+  await sendEmail(email, 'SnapDent India — Administrator Invitation', html);
+};
+
 export const sendOrderConfirmationEmail = async (email, name, order, invoiceBuffer = null) => {
   const itemsHtml = order.items.map(item => `
     <tr>
