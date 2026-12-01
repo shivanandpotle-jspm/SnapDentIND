@@ -15,15 +15,23 @@ const getResend = () => {
 const sendEmail = async (to, subject, html, attachments = []) => {
   try {
     const resend = getResend();
-    if (!resend) return;
+    if (!resend) {
+      throw new Error('Email service is not configured (missing RESEND_API_KEY).');
+    }
 
-    await resend.emails.send({
+    const { data, error } = await resend.emails.send({
       from: `${process.env.FROM_NAME || 'SnapDent India'} <${process.env.FROM_EMAIL || 'onboarding@resend.dev'}>`,
       to,
       subject,
       html,
       attachments,
     });
+
+    if (error) {
+      throw new Error(error.message || 'Resend rejected the email request.');
+    }
+
+    return data;
   } catch (error) {
     console.error(`Email send failed to ${to}:`, error.message);
     throw error;
