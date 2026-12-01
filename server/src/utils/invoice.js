@@ -64,13 +64,23 @@ export const generateInvoicePDF = async (order) => {
 
       // Table Rows
       let y = tableTop + 25;
-      doc.font('Helvetica');
       order.items.forEach(item => {
+        doc.font('Helvetica').fontSize(10).fillColor('#1e293b');
         doc.text(item.name, 50, y, { width: 280 });
         doc.text(item.qty.toString(), 340, y);
         doc.text(`Rs ${item.price.toFixed(2)}`, 390, y, { width: 80, align: 'right' });
         doc.text(`Rs ${(item.price * item.qty).toFixed(2)}`, 470, y, { width: 80, align: 'right' });
-        y += 20;
+        y += 16;
+
+        const details = [];
+        if (item.variant) details.push(`Option: ${item.variant}`);
+        if (item.note) details.push(`Note: ${item.note}`);
+        if (details.length > 0) {
+          doc.fontSize(8.5).fillColor('#475569').text(details.join(' | '), 50, y, { width: 280 });
+          y += 14;
+        } else {
+          y += 4;
+        }
       });
 
       doc.moveTo(50, y + 10).lineTo(550, y + 10).stroke();

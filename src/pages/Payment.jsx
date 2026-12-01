@@ -71,7 +71,12 @@ export default function Payment() {
     setProcessing(true);
 
     try {
-      const items = cartItems.map(i => ({ product: i.id, qty: i.qty }));
+      const items = cartItems.map(i => ({
+        product: i.id,
+        qty: i.qty,
+        variant: i.variant || '',
+        note: i.note || '',
+      }));
       const res = await createOrder({ 
         items, 
         shippingAddress, 
@@ -183,6 +188,24 @@ export default function Payment() {
 
         <aside className="checkout-summary card-elevated">
           <h3 className="summary-title">Order Summary</h3>
+          {cartItems.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16, paddingBottom: 14, borderBottom: '1px solid var(--outline-variant)' }}>
+              {cartItems.map(item => (
+                <div key={item.cartItemId || item.id} style={{ fontSize: 13 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <span style={{ fontWeight: 600, color: 'var(--on-surface)' }}>{item.name} × {item.qty}</span>
+                    <span style={{ fontWeight: 600 }}>₹{(item.price * item.qty).toFixed(2)}</span>
+                  </div>
+                  {item.variant && <div style={{ fontSize: 12, color: 'var(--primary)' }}>Option: {item.variant}</div>}
+                  {item.note && (
+                    <div style={{ fontSize: 12, color: '#1e3a8a', background: '#eff6ff', padding: '4px 8px', borderRadius: 4, marginTop: 4 }}>
+                      <strong>Note:</strong> {item.note}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
           <div className="summary-row"><span className="summary-label">Subtotal</span><span className="summary-value">₹{subtotal.toFixed(2)}</span></div>
           {appliedDiscount && (
             <div className="summary-row" style={{ color: 'var(--primary)' }}>

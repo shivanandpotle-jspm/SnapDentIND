@@ -18,6 +18,9 @@ export default function ProductDetail() {
   const [activeTab, setActiveTab] = useState('description');
   const [added, setAdded] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [showNoteModal, setShowNoteModal] = useState(false);
+  const [itemNote, setItemNote] = useState('');
+  const [addingToCart, setAddingToCart] = useState(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -65,7 +68,7 @@ export default function ProductDetail() {
     mockSizes = ['Standard', 'Large'];
   }
 
-  const handleAddToCart = async () => {
+  const handleAddToCart = () => {
     if (!isAuthenticated) {
       alert('Please login first to add items to your cart.');
       navigate('/login');
@@ -78,28 +81,53 @@ export default function ProductDetail() {
       return;
     }
 
-    const existing = cart.find(item => String(item.id) === String(product.id) && (item.variant || '') === selectedSize);
+    setItemNote('');
+    setShowNoteModal(true);
+  };
+
+  const confirmAddToCart = async (e) => {
+    if (e) e.preventDefault();
+    if (addingToCart) return;
+
+    const cleanNote = itemNote.trim();
+    setAddingToCart(true);
+
+    const existing = cart.find(
+      item =>
+        String(item.id) === String(product.id) &&
+        (item.variant || '') === selectedSize &&
+        (item.note || '') === cleanNote
+    );
+
     let newCart;
     if (existing) {
-      newCart = cart.map(item => 
-        String(item.id) === String(product.id) && (item.variant || '') === selectedSize 
-          ? { ...item, qty: item.qty + qty } 
+      newCart = cart.map(item =>
+        String(item.id) === String(product.id) &&
+        (item.variant || '') === selectedSize &&
+        (item.note || '') === cleanNote
+          ? { ...item, qty: item.qty + qty }
           : item
       );
     } else {
-      newCart = [...cart, { id: product.id, cartItemId: Date.now().toString(), qty, variant: selectedSize }];
+      newCart = [
+        ...cart,
+        { id: product.id, cartItemId: Date.now().toString(), qty, variant: selectedSize, note: cleanNote },
+      ];
     }
     updateStore('cart', newCart);
 
     if (isAuthenticated) {
       try {
-        const data = await addToCart(product.id, qty, selectedSize);
+        const data = await addToCart(product.id, qty, selectedSize, cleanNote);
         updateStore('cart', data.cart);
       } catch (err) {
         console.error('Failed to add to backend cart', err);
       }
     }
 
+    setAddingToCart(false);
+    setShowNoteModal(false);
+    setItemNote('');
     setAdded(true);
     setTimeout(() => setAdded(false), 2000);
   };
@@ -345,6 +373,85 @@ export default function ProductDetail() {
         </div>
       </div>
       </main>
+
+      {showNoteModal && (
+        <div
+          className="product-note-overlay"
+          onClick={() => !addingToCart && setShowNoteModal(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="product-note-modal-title"
+        >
+          <div className="product-note-modal card-elevated" onClick={e => e.stopPropagation()}>
+            <div className="product-note-modal__header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span className="material-symbols-outlined" style={{ color: 'var(--primary)' }}>edit_note</span>
+                <h3 id="product-note-modal-title">Add Note for This Product</h3>
+              </div>
+              <button
+                type="button"
+                className="product-note-modal__close"
+                onClick={() => setShowNoteModal(false)}
+                disabled={addingToCart}
+                aria-label="Close"
+              >
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            <form onSubmit={confirmAddToCart}>
+              <div className="product-note-modal__product">
+                <img src={currentImage} alt={product.name} />
+                <div>
+                  <div className="product-note-modal__product-name">{product.name}</div>
+                  <div className="product-note-modal__product-meta">
+                    Qty: {qty}{selectedSize ? ` • Option: ${selectedSize}` : ''} • ₹{(product.price * qty).toFixed(2)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="product-note-modal__field">
+                <label htmlFor="product-order-note">
+                  Order Note / Specification <span>(optional)</span>
+                </label>
+                <textarea
+                  id="product-order-note"
+                  rows={4}
+                  maxLength={500}
+                  autoFocus
+                  placeholder="Enter any specification, shade/size details, clinic requirement, or special instructions for this item..."
+                  value={itemNote}
+                  onChange={e => setItemNote(e.target.value)}
+                />
+                <div className="product-note-modal__hint">
+                  This note will be saved with the item in your cart, order summary, and admin order details.
+                </div>
+              </div>
+
+              <div className="product-note-modal__actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowNoteModal(false)}
+                  disabled={addingToCart}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={addingToCart}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+                    {addingToCart ? 'sync' : 'add_shopping_cart'}
+                  </span>
+                  {addingToCart ? 'Adding...' : 'Confirm & Add to Cart'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -38,6 +38,7 @@ export const createOrder = async (req, res, next) => {
         price,
         qty: item.qty,
         variant: item.variant || '',
+        note: item.note ? String(item.note).trim() : '',
         image: product.images[0]?.url || '',
       });
       subtotal += price * item.qty;

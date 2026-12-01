@@ -16,6 +16,8 @@ export default function Cart() {
   const [promoCode, setPromoCode] = useState('');
   const appliedDiscount = store.appliedDiscount;
   const [promoError, setPromoError] = useState('');
+  const [editingNoteId, setEditingNoteId] = useState(null);
+  const [noteDraft, setNoteDraft] = useState('');
 
   const handleApplyPromo = () => {
     if (!promoCode.trim()) return;
@@ -74,6 +76,21 @@ export default function Cart() {
     
     try {
       const data = await removeFromCart(cartItemId);
+      setCartItems(data.cart);
+      updateStore('cart', data.cart);
+    } catch (err) {
+      const data = await getCart();
+      setCartItems(data.cart);
+    }
+  };
+
+  const saveItemNote = async (cartItemId) => {
+    const cleanNote = noteDraft.trim();
+    setCartItems(prev => prev.map(i => String(i.cartItemId) === String(cartItemId) ? { ...i, note: cleanNote } : i));
+    setEditingNoteId(null);
+
+    try {
+      const data = await updateCartItem(cartItemId, undefined, cleanNote);
       setCartItems(data.cart);
       updateStore('cart', data.cart);
     } catch (err) {
@@ -153,6 +170,76 @@ export default function Cart() {
                         <Link to={`/shop`} className="cart-item-name">{item.name}</Link>
                         {item.variant && <p className="cart-item-meta" style={{ color: 'var(--primary)', fontWeight: 600 }}>Option: {item.variant}</p>}
                         <p className="cart-item-meta">Material: {item.material}</p>
+
+                        {editingNoteId === item.cartItemId ? (
+                          <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            <textarea
+                              rows={2}
+                              maxLength={500}
+                              value={noteDraft}
+                              onChange={e => setNoteDraft(e.target.value)}
+                              placeholder="Enter product note or specification..."
+                              style={{
+                                width: '100%', padding: '8px 10px', borderRadius: 8,
+                                border: '1px solid var(--primary)', fontSize: 13, fontFamily: 'inherit', resize: 'vertical'
+                              }}
+                            />
+                            <div style={{ display: 'flex', gap: 8 }}>
+                              <button
+                                type="button"
+                                onClick={() => saveItemNote(item.cartItemId)}
+                                style={{
+                                  padding: '4px 12px', fontSize: 12, fontWeight: 600, borderRadius: 6,
+                                  background: 'var(--primary)', color: '#fff', border: 'none', cursor: 'pointer'
+                                }}
+                              >
+                                Save Note
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingNoteId(null)}
+                                style={{
+                                  padding: '4px 10px', fontSize: 12, fontWeight: 600, borderRadius: 6,
+                                  background: '#f1f5f9', color: '#475569', border: 'none', cursor: 'pointer'
+                                }}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div style={{ marginTop: 8 }}>
+                            {item.note ? (
+                              <div style={{
+                                display: 'inline-flex', alignItems: 'center', gap: 8,
+                                background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e3a8a',
+                                padding: '5px 10px', borderRadius: 6, fontSize: 12.5, lineHeight: 1.4
+                              }}>
+                                <span className="material-symbols-outlined" style={{ fontSize: 15 }}>sticky_note_2</span>
+                                <span><strong>Note:</strong> {item.note}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => { setEditingNoteId(item.cartItemId); setNoteDraft(item.note); }}
+                                  style={{ background: 'none', border: 'none', color: '#2563eb', fontWeight: 700, fontSize: 11.5, cursor: 'pointer', padding: 0 }}
+                                >
+                                  Edit
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => { setEditingNoteId(item.cartItemId); setNoteDraft(''); }}
+                                style={{
+                                  display: 'inline-flex', alignItems: 'center', gap: 4,
+                                  background: 'none', border: 'none', color: '#64748b', fontSize: 12, cursor: 'pointer', padding: 0
+                                }}
+                              >
+                                <span className="material-symbols-outlined" style={{ fontSize: 14 }}>add_comment</span>
+                                Add Note
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <span className="cart-item-price-unit">₹{item.price.toFixed(2)}</span>
                     </div>

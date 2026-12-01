@@ -133,7 +133,14 @@ export default function AdminDashboard() {
             <tbody>
               {recentOrders.map(o => (
                 <tr key={o._id}>
-                  <td style={{ fontWeight: 600 }}>{o.orderId}</td>
+                  <td style={{ fontWeight: 600 }}>
+                    {o.orderId}
+                    {o.items?.some(i => i.note) && (
+                      <span className="admin-badge admin-badge--info" style={{ marginLeft: 8, fontSize: 10 }}>
+                        Note
+                      </span>
+                    )}
+                  </td>
                   <td>{o.user?.name || 'Guest'}</td>
                   <td>₹{o.total.toLocaleString()}</td>
                   <td>{statusBadge(o.status)}</td>

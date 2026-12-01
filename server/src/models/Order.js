@@ -9,6 +9,7 @@ const orderItemSchema = new mongoose.Schema({
   price: { type: Number, required: true },
   qty: { type: Number, required: true, min: 1 },
   variant: { type: String, default: '' },
+  note: { type: String, default: '', trim: true, maxlength: 500 },
   image: String,
 }, { _id: false });
 

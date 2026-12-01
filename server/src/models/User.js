@@ -89,6 +89,7 @@ const userSchema = new mongoose.Schema({
     product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
     qty: { type: Number, default: 1, min: 1 },
     variant: { type: String, default: '' },
+    note: { type: String, default: '', trim: true, maxlength: 500 },
   }],
   isVerified: {
     type: Boolean,

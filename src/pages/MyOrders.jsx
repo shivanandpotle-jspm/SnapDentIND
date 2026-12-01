@@ -270,6 +270,14 @@ export default function MyOrders() {
                     <div className="detail-item-info">
                       <h4>{item.name}</h4>
                       {item.variant && <p className="detail-item-qty" style={{ color: 'var(--primary)' }}>Option: {item.variant}</p>}
+                      {item.note && (
+                        <p className="detail-item-qty" style={{
+                          color: '#1e3a8a', background: '#eff6ff', border: '1px solid #bfdbfe',
+                          padding: '4px 8px', borderRadius: 6, display: 'inline-block', marginTop: 4
+                        }}>
+                          <strong>Note:</strong> {item.note}
+                        </p>
+                      )}
                       <p className="detail-item-qty">Qty: {item.qty} × ₹{item.price.toLocaleString()}</p>
                       {viewOrder.status === 'delivered' && (
                         <button 

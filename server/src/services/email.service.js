@@ -103,7 +103,11 @@ export const sendPasswordResetEmail = async (email, name, resetUrl) => {
 export const sendOrderConfirmationEmail = async (email, name, order, invoiceBuffer = null) => {
   const itemsHtml = order.items.map(item => `
     <tr>
-      <td>${item.name}</td>
+      <td>
+        <div><strong>${item.name}</strong></div>
+        ${item.variant ? `<div style="font-size: 12px; color: #475569;">Option: ${item.variant}</div>` : ''}
+        ${item.note ? `<div style="font-size: 12px; color: #1A3673; background: #eff6ff; padding: 4px 8px; border-radius: 4px; margin-top: 4px;">Note: ${item.note}</div>` : ''}
+      </td>
       <td style="text-align: center;">${item.qty}</td>
       <td style="text-align: right;">₹${(item.price * item.qty).toLocaleString()}</td>
     </tr>

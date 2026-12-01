@@ -117,6 +117,15 @@ export default function AdminOrders() {
                             <div>
                               <div className="admin-product-cell__name">{item.name}</div>
                               {item.variant && <div style={{ fontSize: 12, color: 'var(--primary)', marginTop: 2, fontWeight: 600 }}>Option: {item.variant}</div>}
+                              {item.note && (
+                                <div style={{
+                                  marginTop: 6, padding: '6px 10px', borderRadius: 6,
+                                  background: '#eff6ff', border: '1px solid #bfdbfe',
+                                  color: '#1e3a8a', fontSize: 12.5, lineHeight: 1.4, maxWidth: 360
+                                }}>
+                                  <strong>Customer Note:</strong> {item.note}
+                                </div>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -168,6 +177,23 @@ export default function AdminOrders() {
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>Total</span><strong>₹{viewOrder.total.toLocaleString()}</strong></div>
               </div>
             </div>
+
+            {viewOrder.items.some(i => i.note) && (
+              <div className="admin-form-card">
+                <h3>Customer Product Notes</h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {viewOrder.items.filter(i => i.note).map((item, idx) => (
+                    <div key={idx} style={{
+                      padding: '10px 12px', borderRadius: 8,
+                      background: '#eff6ff', border: '1px solid #bfdbfe', fontSize: 13
+                    }}>
+                      <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>{item.name} (×{item.qty})</div>
+                      <div style={{ color: '#1e3a8a', lineHeight: 1.4 }}>{item.note}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -231,7 +257,14 @@ export default function AdminOrders() {
                     <div>{o.customer}</div>
                     <div style={{ fontSize: 11, color: '#94a3b8' }}>{o.email}</div>
                   </td>
-                  <td>{o.items.length} items</td>
+                  <td>
+                    <div>{o.items.length} items</div>
+                    {o.items.some(i => i.note) && (
+                      <span className="admin-badge admin-badge--info" style={{ marginTop: 4, display: 'inline-block', fontSize: 11 }}>
+                        Has Note
+                      </span>
+                    )}
+                  </td>
                   <td style={{ fontWeight: 600 }}>₹{o.total.toLocaleString()}</td>
                   <td style={{ color: '#64748b', fontSize: 13 }}>{o.date}</td>
                   <td>
