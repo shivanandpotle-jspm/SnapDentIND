@@ -4,10 +4,11 @@ import CheckoutStepper from '../components/CheckoutStepper';
 import { useAuth } from '../context/AuthContext';
 import { getCart, updateCartItem, removeFromCart } from '../api/cart';
 import { updateStore, useStore } from '../store';
+import { formatINR } from '../utils/format';
 import './Cart.css';
 
 export default function Cart() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const store = useStore();
   const [cartItems, setCartItems] = useState([]);
@@ -32,7 +33,10 @@ export default function Cart() {
   };
 
   useEffect(() => {
+    if (authLoading) return;
+
     if (!isAuthenticated) {
+      setCartItems(store.cart || []);
       setLoading(false);
       return;
     }
@@ -49,31 +53,38 @@ export default function Cart() {
       }
     };
     fetchCart();
-  }, [isAuthenticated]);
+  }, [isAuthenticated, authLoading]);
 
   const updateQty = async (cartItemId, delta) => {
     const item = cartItems.find(i => String(i.cartItemId) === String(cartItemId));
     if (!item) return;
     const newQty = Math.max(1, item.qty + delta);
-    
-    // Optimistic update
-    setCartItems(prev => prev.map(i => String(i.cartItemId) === String(cartItemId) ? { ...i, qty: newQty } : i));
-    
+
+    const updatedList = cartItems.map(i =>
+      String(i.cartItemId) === String(cartItemId) ? { ...i, qty: newQty } : i
+    );
+    setCartItems(updatedList);
+    updateStore('cart', updatedList);
+
+    if (!isAuthenticated) return;
+
     try {
       const data = await updateCartItem(cartItemId, newQty);
       setCartItems(data.cart);
       updateStore('cart', data.cart);
     } catch (err) {
-      // Revert on error (could implement full rollback, but just fetching again is safer)
       const data = await getCart();
       setCartItems(data.cart);
     }
   };
 
   const removeItem = async (cartItemId) => {
-    // Optimistic update
-    setCartItems(prev => prev.filter(i => String(i.cartItemId) !== String(cartItemId)));
-    
+    const updatedList = cartItems.filter(i => String(i.cartItemId) !== String(cartItemId));
+    setCartItems(updatedList);
+    updateStore('cart', updatedList);
+
+    if (!isAuthenticated) return;
+
     try {
       const data = await removeFromCart(cartItemId);
       setCartItems(data.cart);
@@ -86,8 +97,14 @@ export default function Cart() {
 
   const saveItemNote = async (cartItemId) => {
     const cleanNote = noteDraft.trim();
-    setCartItems(prev => prev.map(i => String(i.cartItemId) === String(cartItemId) ? { ...i, note: cleanNote } : i));
+    const updatedList = cartItems.map(i =>
+      String(i.cartItemId) === String(cartItemId) ? { ...i, note: cleanNote } : i
+    );
+    setCartItems(updatedList);
+    updateStore('cart', updatedList);
     setEditingNoteId(null);
+
+    if (!isAuthenticated) return;
 
     try {
       const data = await updateCartItem(cartItemId, undefined, cleanNote);
@@ -99,7 +116,7 @@ export default function Cart() {
     }
   };
 
-  const subtotal = cartItems.reduce((s, i) => s + i.price * i.qty, 0);
+  const subtotal = cartItems.reduce((s, i) => s + (Number(i.price) || 0) * i.qty, 0);
   const shipping = cartItems.length === 0 ? 0 : (subtotal > 500 ? 0 : 50);
 
   let discountAmount = 0;
@@ -113,20 +130,7 @@ export default function Cart() {
 
   const total = Math.max(0, subtotal - discountAmount) + shipping;
 
-  if (!isAuthenticated) {
-    return (
-      <main className="cart-page container-max section-gap animate-fade-in-up">
-        <div className="cart-empty card-elevated" style={{ textAlign: 'center', padding: '60px 20px', maxWidth: 600, margin: '0 auto' }}>
-          <span className="material-symbols-outlined" style={{ fontSize: 64, color: '#94a3b8', marginBottom: 24 }}>lock</span>
-          <h3>Please Sign In</h3>
-          <p style={{ color: '#64748b', marginBottom: 24 }}>You need to be logged in to view and manage your cart.</p>
-          <Link to="/login" className="btn btn-primary">Sign In</Link>
-        </div>
-      </main>
-    );
-  }
-
-  if (loading) {
+  if (loading || authLoading) {
     return (
       <main className="cart-page container-max section-gap">
         <div style={{ textAlign: 'center', padding: '100px 0' }}>Loading cart...</div>
@@ -159,7 +163,7 @@ export default function Cart() {
             <div className="cart-item-list">
               {cartItems.map(item => (
                 <div key={item.cartItemId} className="cart-item-card card">
-                  <Link to={`/shop`} className="cart-item-image-wrapper">
+                  <Link to={`/product/${item.id}`} className="cart-item-image-wrapper">
                     <img src={item.image} alt={item.name} />
                   </Link>
                   
@@ -167,7 +171,7 @@ export default function Cart() {
                     <div className="cart-item-top">
                       <div>
                         <span className="cart-item-category">{item.category}</span>
-                        <Link to={`/shop`} className="cart-item-name">{item.name}</Link>
+                        <Link to={`/product/${item.id}`} className="cart-item-name">{item.name}</Link>
                         {item.variant && <p className="cart-item-meta" style={{ color: 'var(--primary)', fontWeight: 600 }}>Option: {item.variant}</p>}
                         <p className="cart-item-meta">Material: {item.material}</p>
 
@@ -241,7 +245,7 @@ export default function Cart() {
                           </div>
                         )}
                       </div>
-                      <span className="cart-item-price-unit">₹{item.price.toFixed(2)}</span>
+                      <span className="cart-item-price-unit">{formatINR(item.price)}</span>
                     </div>
 
                     <div className="cart-item-actions">
@@ -257,7 +261,7 @@ export default function Cart() {
 
                       <div className="cart-item-end">
                         <span className="cart-item-price-total">
-                          ₹{(item.price * item.qty).toFixed(2)}
+                          {formatINR((Number(item.price) || 0) * item.qty)}
                         </span>
                         <button className="remove-btn" onClick={() => removeItem(item.cartItemId)} aria-label="Remove item">
                           <span className="material-symbols-outlined">delete_outline</span>
@@ -279,20 +283,20 @@ export default function Cart() {
             
             <div className="summary-row">
               <span className="summary-label">Subtotal</span>
-              <span className="summary-value">₹{subtotal.toFixed(2)}</span>
+              <span className="summary-value">{formatINR(subtotal)}</span>
             </div>
             
             <div className="summary-row">
               <span className="summary-label">Estimated Shipping</span>
               <span className="summary-value">
-                {shipping === 0 ? <span className="free-shipping-text">Free</span> : `₹${shipping.toFixed(2)}`}
+                {shipping === 0 ? <span className="free-shipping-text">Free</span> : formatINR(shipping)}
               </span>
             </div>
 
             {appliedDiscount && (
               <div className="summary-row" style={{ color: 'var(--primary)' }}>
                 <span className="summary-label">Discount ({appliedDiscount.code})</span>
-                <span className="summary-value">-₹{discountAmount.toFixed(2)}</span>
+                <span className="summary-value">-{formatINR(discountAmount)}</span>
               </div>
             )}
 
@@ -300,7 +304,7 @@ export default function Cart() {
 
             <div className="summary-row summary-total">
               <span>Total</span>
-              <span>₹{total.toFixed(2)}</span>
+              <span>{formatINR(total)}</span>
             </div>
 
             <div style={{ marginTop: '16px', marginBottom: '16px' }}>
@@ -328,10 +332,27 @@ export default function Cart() {
             )}
 
             <div className="summary-actions">
-              <Link to="/shipping" className="btn btn-primary btn-block">
-                Proceed to Checkout
-                <span className="material-symbols-outlined">arrow_forward</span>
-              </Link>
+              {cartItems.length === 0 ? (
+                <Link to="/shop" className="btn btn-primary btn-block">
+                  Browse Products
+                  <span className="material-symbols-outlined">arrow_forward</span>
+                </Link>
+              ) : isAuthenticated ? (
+                <Link to="/shipping" className="btn btn-primary btn-block">
+                  Proceed to Checkout
+                  <span className="material-symbols-outlined">arrow_forward</span>
+                </Link>
+              ) : (
+                <>
+                  <Link to="/login?redirect=/shipping" className="btn btn-primary btn-block">
+                    Sign In to Checkout
+                    <span className="material-symbols-outlined">arrow_forward</span>
+                  </Link>
+                  <p style={{ fontSize: 12, color: '#64748b', textAlign: 'center', margin: '6px 0 0' }}>
+                    Your cart items &amp; notes will be saved when you sign in.
+                  </p>
+                </>
+              )}
               <div className="secure-checkout">
                 <span className="material-symbols-outlined">lock</span>
                 Secure Encrypted Checkout

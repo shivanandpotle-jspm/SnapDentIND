@@ -11,17 +11,24 @@ import { categoryTree, products as fallbackProducts } from './data/products.js';
 
 const PAGE_SIZE = 1000;
 
+// Remove legacy oversized product catalog cache from localStorage
+try {
+  localStorage.removeItem('snapdent_products');
+} catch (e) {}
+
 const loadLocalProducts = () => {
+  return fallbackProducts || [];
+};
+
+const loadLocalCart = () => {
   try {
-    const saved = localStorage.getItem('snapdent_products');
+    const saved = localStorage.getItem('snapdent_cart');
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) return parsed;
     }
-  } catch (e) {
-    console.error('Error loading snapdent_products', e);
-  }
-  return fallbackProducts || [];
+  } catch (e) {}
+  return [];
 };
 
 const loadLocalCategories = () => {
@@ -81,7 +88,7 @@ const store = {
   categories: loadLocalCategories(),
   banners: loadLocalBanners(),
   orders: [],
-  cart: [],
+  cart: loadLocalCart(),
   discounts: [],
   appliedDiscount: null,
 
@@ -364,9 +371,8 @@ export const loadStoreFromAPI = async () => {
 
     store.loaded = true;
 
-    // Save the complete catalogue locally.
+    // Save lightweight non-sensitive metadata locally (avoid caching full product catalog or sensitive keys)
     try {
-      localStorage.setItem('snapdent_products', JSON.stringify(mappedProducts));
       localStorage.setItem('snapdent_categories', JSON.stringify(mappedCategories));
 
       if (bannersRes?.banners && bannersRes.banners.length > 0) {

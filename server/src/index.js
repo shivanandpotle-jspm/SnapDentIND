@@ -70,14 +70,25 @@ const limiter = rateLimit({
 });
 app.use(['/api/', '/'], limiter);
 
-// Stricter rate limit for auth endpoints to prevent brute-force
+// Strict rate limit for auth endpoints to prevent brute-force (10 failed attempts / 15 min per IP)
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
-  message: { error: 'Too many authentication attempts, please try again later.' },
+  max: 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many authentication attempts, please try again after 15 minutes.' },
 });
-app.use(['/api/auth/login', '/auth/login'], authLimiter);
-app.use(['/api/auth/register', '/auth/register'], authLimiter);
+app.use([
+  '/api/auth/login',
+  '/auth/login',
+  '/api/auth/admin/login',
+  '/auth/admin/login',
+  '/api/auth/register',
+  '/auth/register',
+  '/api/auth/register-vendor',
+  '/auth/register-vendor',
+], authLimiter);
 
 // Dedicated stricter rate limit for password recovery and initial admin setup
 const recoveryLimiter = rateLimit({

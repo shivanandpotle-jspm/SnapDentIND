@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getMyOrders, verifyPayment, downloadInvoice } from '../api/orders';
 import { addProductReview } from '../api/products';
+import { formatINR } from '../utils/format';
 import './MyOrders.css';
 
 const loadRazorpay = () => {
@@ -25,7 +26,7 @@ const STEP_ICONS = {
 };
 
 export default function MyOrders() {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -39,8 +40,9 @@ export default function MyOrders() {
   const [submittingReview, setSubmittingReview] = useState(false);
 
   useEffect(() => {
+    if (authLoading) return;
     if (!isAuthenticated) {
-      navigate('/login');
+      navigate('/login?redirect=/profile');
       return;
     }
 
@@ -51,7 +53,7 @@ export default function MyOrders() {
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, authLoading, navigate]);
 
   const handleRetryPayment = async (order) => {
     try {
@@ -278,7 +280,7 @@ export default function MyOrders() {
                           <strong>Note:</strong> {item.note}
                         </p>
                       )}
-                      <p className="detail-item-qty">Qty: {item.qty} × ₹{item.price.toLocaleString()}</p>
+                      <p className="detail-item-qty">Qty: {item.qty} × {formatINR(item.price)}</p>
                       {viewOrder.status === 'delivered' && (
                         <button 
                           className="btn btn-outline btn-sm" 
@@ -289,7 +291,7 @@ export default function MyOrders() {
                         </button>
                       )}
                     </div>
-                    <span className="detail-item-price">₹{(item.price * item.qty).toLocaleString()}</span>
+                    <span className="detail-item-price">{formatINR(item.price * item.qty)}</span>
                   </div>
                 ))}
               </div>
@@ -302,9 +304,9 @@ export default function MyOrders() {
                   <span className="material-symbols-outlined">receipt</span>
                   Order Summary
                 </h3>
-                <div className="detail-summary-row"><span>Subtotal</span><span>₹{viewOrder.subtotal.toLocaleString()}</span></div>
-                <div className="detail-summary-row"><span>Shipping</span><span>{viewOrder.shipping === 0 ? 'Free' : `₹${viewOrder.shipping.toLocaleString()}`}</span></div>
-                <div className="detail-summary-row total"><span>Total</span><span>₹{viewOrder.total.toLocaleString()}</span></div>
+                <div className="detail-summary-row"><span>Subtotal</span><span>{formatINR(viewOrder.subtotal)}</span></div>
+                <div className="detail-summary-row"><span>Shipping</span><span>{viewOrder.shipping === 0 ? 'Free' : formatINR(viewOrder.shipping)}</span></div>
+                <div className="detail-summary-row total"><span>Total</span><span>{formatINR(viewOrder.total)}</span></div>
 
                 <div className="detail-payment">
                   <h4><span className="material-symbols-outlined">credit_card</span> Payment</h4>
@@ -407,7 +409,7 @@ export default function MyOrders() {
                   </div>
                 </div>
                 <div className="order-card-right">
-                  <span className="order-card-total">₹{order.total.toLocaleString()}</span>
+                  <span className="order-card-total">{formatINR(order.total)}</span>
                   <div className="order-card-arrow">
                     <span className="material-symbols-outlined">arrow_forward</span>
                   </div>

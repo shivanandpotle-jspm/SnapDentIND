@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { registerUser } from '../api/auth';
 import './Auth.css';
@@ -11,7 +11,11 @@ export default function Signup() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { login } = useAuth();
+
+  const rawRedirect = searchParams.get('redirect');
+  const redirectTo = rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -30,8 +34,8 @@ export default function Signup() {
     setLoading(true);
     try {
       const data = await registerUser(formData.name, formData.email, formData.password, formData.confirm);
-      login(data.token, data.user);
-      navigate('/');
+      await login(data.token, data.user);
+      navigate(redirectTo);
     } catch (err) {
       setError(err.message || 'Registration failed.');
     } finally {
@@ -130,7 +134,7 @@ export default function Signup() {
           </div>
         </form>
         <p className="auth-footer-text">
-          Already have an account? <Link to="/login" className="auth-link">Sign In</Link>
+          Already have an account? <Link to={rawRedirect ? `/login?redirect=${encodeURIComponent(rawRedirect)}` : '/login'} className="auth-link">Sign In</Link>
         </p>
       </div>
     </main>

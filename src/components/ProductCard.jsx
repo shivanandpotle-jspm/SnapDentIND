@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
+import { formatINR } from '../utils/format';
 import './ProductCard.css';
 
 export default function ProductCard({ product }) {
@@ -47,7 +48,7 @@ export default function ProductCard({ product }) {
         <p className="product-card__desc">{product.description}</p>
         <div className="product-card__footer">
           <div className="product-card__price-wrap">
-            <span className="product-card__price">₹{product.price.toFixed(2)}</span>
+            <span className="product-card__price">{formatINR(product.price)}</span>
           </div>
           <button
             className={`product-card__add-btn btn btn-primary`}

@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useStore, updateStore } from '../store';
 import { useAuth } from '../context/AuthContext';
 import { addToCart } from '../api/cart';
+import { formatINR } from '../utils/format';
 import './ProductDetail.css';
 
 export default function ProductDetail() {
@@ -69,12 +70,6 @@ export default function ProductDetail() {
   }
 
   const handleAddToCart = () => {
-    if (!isAuthenticated) {
-      alert('Please login first to add items to your cart.');
-      navigate('/login');
-      return;
-    }
-
     if (!product.inStock) return;
     if (mockSizes.length > 0 && mockSizes[0] !== 'Standard' && !selectedSize) {
       alert('Please select an option first.');
@@ -111,7 +106,19 @@ export default function ProductDetail() {
     } else {
       newCart = [
         ...cart,
-        { id: product.id, cartItemId: Date.now().toString(), qty, variant: selectedSize, note: cleanNote },
+        {
+          id: product.id,
+          cartItemId: `guest-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          name: product.name,
+          price: product.price,
+          image: currentImage,
+          category: product.category,
+          material: product.material || '',
+          inStock: product.inStock,
+          qty,
+          variant: selectedSize,
+          note: cleanNote,
+        },
       ];
     }
     updateStore('cart', newCart);
@@ -213,7 +220,7 @@ export default function ProductDetail() {
               <span style={{ color: 'var(--on-surface-variant)' }}>({product.numReviews} review{product.numReviews > 1 ? 's' : ''})</span>
             </div>
           )}
-          <p className="product-price">₹{product.price.toFixed(2)}</p>
+          <p className="product-price">{formatINR(product.price)}</p>
           <p className="product-short-desc">{product.description}</p>
           
           <div className="product-divider"></div>
@@ -405,7 +412,7 @@ export default function ProductDetail() {
                 <div>
                   <div className="product-note-modal__product-name">{product.name}</div>
                   <div className="product-note-modal__product-meta">
-                    Qty: {qty}{selectedSize ? ` • Option: ${selectedSize}` : ''} • ₹{(product.price * qty).toFixed(2)}
+                    Qty: {qty}{selectedSize ? ` • Option: ${selectedSize}` : ''} • {formatINR(product.price * qty)}
                   </div>
                 </div>
               </div>

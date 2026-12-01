@@ -35,6 +35,7 @@ export default function AdminLayout() {
   }, [location.pathname]);
 
   useEffect(() => {
+    if (loading || !isAuthenticated || !isAdmin) return;
     getVendors('status=pending')
       .then(res => {
         if (res?.counts?.pending !== undefined) {
@@ -42,7 +43,7 @@ export default function AdminLayout() {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [loading, isAuthenticated, isAdmin]);
 
   if (loading) return null;
 

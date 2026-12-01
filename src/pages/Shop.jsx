@@ -4,6 +4,8 @@ import ProductCard from '../components/ProductCard';
 import { useStore } from '../store';
 import './Shop.css';
 
+const PRODUCTS_PER_PAGE = 24;
+
 export default function Shop() {
   const store = useStore();
   const { products, categories: categoryTree } = store;
@@ -13,6 +15,8 @@ export default function Shop() {
   const [selectedSubcategory, setSelectedSubcategory] = useState('');
   const [sortBy, setSortBy] = useState('featured');
   const [openDropdownCat, setOpenDropdownCat] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const gridTopRef = useRef(null);
 
   const activeCategoryObj = useMemo(() => {
     return categoryTree.find(c => c.name === selectedCategory);
@@ -77,6 +81,25 @@ export default function Shop() {
     setSelectedSubcategory('');
     setSortBy('featured');
     setOpenDropdownCat(null);
+    setCurrentPage(1);
+  };
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, selectedCategory, selectedSubcategory, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PRODUCTS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * PRODUCTS_PER_PAGE;
+  const paginated = filtered.slice(startIndex, startIndex + PRODUCTS_PER_PAGE);
+
+  const goToPage = (pageNum) => {
+    setCurrentPage(pageNum);
+    if (gridTopRef.current) {
+      gridTopRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   return (
@@ -193,10 +216,16 @@ export default function Shop() {
 
 
         {/* Product Grid Area */}
-        <div className="shop-grid-area">
+        <div className="shop-grid-area" ref={gridTopRef}>
           <div className="shop-grid-meta">
             <span className="results-count">
-              Showing <strong>{filtered.length}</strong> {filtered.length === 1 ? 'product' : 'products'}
+              {filtered.length > 0 ? (
+                <>
+                  Showing <strong>{startIndex + 1}–{Math.min(startIndex + PRODUCTS_PER_PAGE, filtered.length)}</strong> of <strong>{filtered.length}</strong> products
+                </>
+              ) : (
+                <>Showing <strong>0</strong> products</>
+              )}
             </span>
             <div className="sort-dropdown-inline">
               <label>Sort:</label>
@@ -209,12 +238,60 @@ export default function Shop() {
             </div>
           </div>
 
-          {filtered.length > 0 ? (
-            <div className="shop-grid">
-              {filtered.map(p => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
+          {paginated.length > 0 ? (
+            <>
+              <div className="shop-grid">
+                {paginated.map(p => (
+                  <ProductCard key={p.id} product={p} />
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <nav className="shop-pagination" aria-label="Product catalog pagination">
+                  <button
+                    type="button"
+                    className="shop-page-btn"
+                    onClick={() => goToPage(safePage - 1)}
+                    disabled={safePage === 1}
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: 18 }}>chevron_left</span>
+                    Prev
+                  </button>
+
+                  {Array.from({ length: totalPages }, (_, idx) => idx + 1)
+                    .filter(p => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1)
+                    .reduce((acc, p, idx, arr) => {
+                      if (idx > 0 && p - arr[idx - 1] > 1) acc.push('ellipsis-' + p);
+                      acc.push(p);
+                      return acc;
+                    }, [])
+                    .map(entry =>
+                      typeof entry === 'string' ? (
+                        <span key={entry} className="shop-page-ellipsis">...</span>
+                      ) : (
+                        <button
+                          key={entry}
+                          type="button"
+                          className={`shop-page-num ${entry === safePage ? 'shop-page-num--active' : ''}`}
+                          onClick={() => goToPage(entry)}
+                        >
+                          {entry}
+                        </button>
+                      )
+                    )}
+
+                  <button
+                    type="button"
+                    className="shop-page-btn"
+                    onClick={() => goToPage(safePage + 1)}
+                    disabled={safePage === totalPages}
+                  >
+                    Next
+                    <span className="material-symbols-outlined" style={{ fontSize: 18 }}>chevron_right</span>
+                  </button>
+                </nav>
+              )}
+            </>
           ) : (
             <div className="shop-empty">
               <div className="empty-icon-wrap">

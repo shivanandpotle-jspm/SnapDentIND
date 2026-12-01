@@ -36,10 +36,17 @@ export const errorHandler = (err, req, res, _next) => {
     message = 'Token expired. Please log in again.';
   }
 
+  const isDev = process.env.NODE_ENV === 'development';
+
+  // In non-development environments, mask raw 500 internal error messages
+  if (statusCode >= 500 && !isDev) {
+    message = 'Internal Server Error';
+  }
+
   res.status(statusCode).json({
     success: false,
     error: message,
-    ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
+    ...(isDev && { stack: err.stack }),
   });
 };
 

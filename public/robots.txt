@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /vendor/
+Disallow: /api/
+Disallow: /cart
+Disallow: /shipping
+Disallow: /payment
+Disallow: /profile
+Disallow: /order-success
+Disallow: /reset-password/
+
+Sitemap: https://snapdent.in/sitemap.xml

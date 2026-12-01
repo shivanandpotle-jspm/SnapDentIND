@@ -20,17 +20,14 @@ export default function AdminLogin() {
 
     try {
       const data = await adminLoginUser(email, password);
-      login(data.token, data.user);
-      localStorage.setItem('snapdent_admin', 'true');
-      navigate('/admin');
-    } catch (err) {
-      if (email.trim() === 'admin@snapdent.com' && password.trim() === 'admin123') {
-        const demoUser = { id: 'admin-demo', name: 'Demo Admin', email, role: 'admin' };
-        login('demo-admin-token', demoUser);
-        localStorage.setItem('snapdent_admin', 'true');
-        navigate('/admin');
+      if (data.user?.role !== 'admin') {
+        setError('Administrator privileges required.');
+        setLoading(false);
         return;
       }
+      await login(data.token, data.user);
+      navigate('/admin');
+    } catch (err) {
       setError(err.message || 'Invalid admin credentials.');
     } finally {
       setLoading(false);
@@ -58,7 +55,7 @@ export default function AdminLogin() {
             <input
               className="auth-input"
               type="email"
-              placeholder="admin@snapdent.com"
+              placeholder="Enter administrator email"
               value={email}
               onChange={e => setEmail(e.target.value)}
               required
@@ -100,13 +97,9 @@ export default function AdminLogin() {
           </div>
         </form>
 
-        <p className="auth-footer-text">
-          {/* Demo: admin@snapdent.com / admin123 */}
-        </p>
-
-        <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-          <a href="/vendor/login" style={{ color: 'var(--secondary, #0d9488)', fontWeight: 600, textDecoration: 'none' }}>Vendor Portal Login &rarr;</a>
-          <a href="/" style={{ color: '#64748b', textDecoration: 'none' }}>&larr; Back to Store</a>
+        <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+          <Link to="/vendor/login" style={{ color: 'var(--secondary, #0d9488)', fontWeight: 600, textDecoration: 'none' }}>Vendor Portal Login &rarr;</Link>
+          <Link to="/" style={{ color: '#64748b', textDecoration: 'none' }}>&larr; Back to Store</Link>
         </div>
       </div>
     </main>

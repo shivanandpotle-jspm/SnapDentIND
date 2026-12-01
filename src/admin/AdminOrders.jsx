@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getAllOrders, updateOrderStatus as updateOrderStatusApi } from '../api/orders';
+import { formatINR } from '../utils/format';
 
 const STATUS_OPTIONS = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
 
@@ -130,15 +131,15 @@ export default function AdminOrders() {
                           </div>
                         </td>
                         <td style={{ textAlign: 'right' }}>{item.qty}</td>
-                        <td style={{ textAlign: 'right' }}>₹{item.price.toLocaleString()}</td>
-                        <td style={{ fontWeight: 700, textAlign: 'right' }}>₹{(item.price * item.qty).toLocaleString()}</td>
+                        <td style={{ textAlign: 'right' }}>{formatINR(item.price)}</td>
+                        <td style={{ fontWeight: 700, textAlign: 'right' }}>{formatINR(item.price * item.qty)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
               <div style={{ textAlign: 'right', padding: '16px 24px 0', fontSize: 18, fontWeight: 700, borderTop: '1px solid var(--admin-border-light)', marginTop: '16px' }}>
-                Total: ₹{viewOrder.total.toLocaleString()}
+                Total: {formatINR(viewOrder.total)}
               </div>
             </div>
           </div>
@@ -174,7 +175,7 @@ export default function AdminOrders() {
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>Order ID</span><strong>{viewOrder.id}</strong></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>Date</span><strong>{viewOrder.date}</strong></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>Items</span><strong>{viewOrder.items.length}</strong></div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>Total</span><strong>₹{viewOrder.total.toLocaleString()}</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>Total</span><strong>{formatINR(viewOrder.total)}</strong></div>
               </div>
             </div>
 
@@ -265,7 +266,7 @@ export default function AdminOrders() {
                       </span>
                     )}
                   </td>
-                  <td style={{ fontWeight: 600 }}>₹{o.total.toLocaleString()}</td>
+                  <td style={{ fontWeight: 600 }}>{formatINR(o.total)}</td>
                   <td style={{ color: '#64748b', fontSize: 13 }}>{o.date}</td>
                   <td>
                     <select

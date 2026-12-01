@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import CheckoutStepper from '../components/CheckoutStepper';
 import { getOrder } from '../api/orders';
+import { getBlob } from '../api/client';
+import { formatINR } from '../utils/format';
 import './Checkout.css';
 
 export default function OrderSuccess() {
@@ -51,18 +53,13 @@ export default function OrderSuccess() {
           </div>
           <div className="order-detail-row">
             <span>Total Paid</span>
-            <strong>₹{order.total.toFixed(2)}</strong>
+            <strong>{formatINR(order.total)}</strong>
           </div>
         </div>
 
         <div className="order-success-actions" style={{ marginTop: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <button onClick={() => {
-            const token = localStorage.getItem('snapdent_token');
-            const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-            fetch(`${apiUrl}/orders/${order._id}/invoice`, {
-              headers: { Authorization: `Bearer ${token}` }
-            })
-            .then(res => res.blob())
+            getBlob(`/orders/${order._id}/invoice`)
             .then(blob => {
               const url = window.URL.createObjectURL(blob);
               const a = document.createElement('a');
@@ -73,7 +70,7 @@ export default function OrderSuccess() {
               a.remove();
               window.URL.revokeObjectURL(url);
             })
-            .catch(err => alert('Failed to download invoice'));
+            .catch(() => alert('Failed to download invoice'));
           }} className="btn btn-primary" style={{ width: '100%', display: 'flex', justifyContent: 'center', gap: 8, cursor: 'pointer', border: 'none' }}>
             <span className="material-symbols-outlined">download</span>
             Download Invoice

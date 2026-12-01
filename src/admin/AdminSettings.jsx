@@ -2,26 +2,53 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore, updateStore } from '../store';
 
+const TABS = [
+  { id: 'general', label: 'General', icon: 'storefront' },
+  { id: 'payment', label: 'Payment Gateways', icon: 'payments' },
+  { id: 'shipping', label: 'Shipping Methods', icon: 'local_shipping' },
+  { id: 'notifications', label: 'Notifications', icon: 'notifications' },
+];
+
 export default function AdminSettings() {
   const store = useStore();
+  const [activeTab, setActiveTab] = useState('general');
   const [toast, setToast] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  const [settings, setSettings] = useState(store.settings);
+  const [settings, setSettings] = useState({
+    storeName: 'SnapDent India',
+    contactEmail: 'snapdentsindia@gmail.com',
+    contactPhone: '+91 98906 53597',
+    currency: 'INR',
+    lowStockThreshold: 10,
+    taxRate: 18,
+    gstin: '27AXMPP6694C1ZX',
+    razorpayEnabled: true,
+    codEnabled: true,
+    razorpayLabel: 'Card / UPI / Net Banking (Razorpay)',
+    freeShippingThreshold: 500,
+    flatShippingFee: 50,
+    deliveryWindow: '3-5 Business Days',
+    dispatchCutoff: '2:00 PM IST (Mon-Sat)',
+    orderEmailAlerts: true,
+    adminOrderAlerts: true,
+    lowStockAlerts: true,
+    vendorAlertEmails: true,
+    ...store.settings,
+  });
 
   useEffect(() => {
-    setSettings(store.settings);
+    setSettings(prev => ({ ...prev, ...store.settings }));
   }, [store.settings]);
 
   const handleSave = () => {
     setIsSaving(true);
-    // Simulate API call
     setTimeout(() => {
       updateStore('settings', settings);
       setIsSaving(false);
       setToast({ msg: 'Settings saved successfully!', type: 'success' });
       setTimeout(() => setToast(null), 3000);
-    }, 600);
+    }, 300);
   };
 
   return (
@@ -29,100 +56,231 @@ export default function AdminSettings() {
       <div className="admin-page-header">
         <div>
           <h1>Settings</h1>
-          <p>Configure platform preferences and rules</p>
+          <p>Configure platform preferences and store rules</p>
         </div>
         <button className="admin-btn admin-btn--primary" onClick={handleSave} disabled={isSaving}>
+          <span className="material-symbols-outlined">save</span>
           {isSaving ? 'Saving...' : 'Save Settings'}
         </button>
       </div>
 
       <div className="admin-tabs">
-        <button className="admin-tab admin-tab--active">General</button>
-        <button className="admin-tab">Payment Gateways</button>
-        <button className="admin-tab">Shipping Methods</button>
-        <button className="admin-tab">Notifications</button>
+        {TABS.map(tab => (
+          <button
+            key={tab.id}
+            type="button"
+            className={`admin-tab ${activeTab === tab.id ? 'admin-tab--active' : ''}`}
+            onClick={() => setActiveTab(tab.id)}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: 17 }}>{tab.icon}</span>
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      <div className="admin-form-card animate-fade-in-up">
-        <h3>Store Information</h3>
-        <div className="admin-form-row">
-          <div className="admin-form-group">
-            <label className="admin-form-label">Store Name</label>
-            <input 
-              type="text" 
-              className="admin-form-input" 
-              value={settings.storeName} 
-              onChange={e => setSettings({...settings, storeName: e.target.value})}
-            />
+      {activeTab === 'general' && (
+        <>
+          <div className="admin-form-card animate-fade-in-up">
+            <h3>Store Information</h3>
+            <div className="admin-form-row">
+              <div className="admin-form-group">
+                <label className="admin-form-label">Store Name</label>
+                <input
+                  type="text"
+                  className="admin-form-input"
+                  value={settings.storeName || ''}
+                  onChange={e => setSettings({ ...settings, storeName: e.target.value })}
+                />
+              </div>
+              <div className="admin-form-group">
+                <label className="admin-form-label">Contact Email</label>
+                <input
+                  type="email"
+                  className="admin-form-input"
+                  value={settings.contactEmail || settings.email || ''}
+                  onChange={e => setSettings({ ...settings, contactEmail: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="admin-form-row">
+              <div className="admin-form-group">
+                <label className="admin-form-label">Phone Number</label>
+                <input
+                  type="text"
+                  className="admin-form-input"
+                  value={settings.contactPhone || settings.phone || ''}
+                  onChange={e => setSettings({ ...settings, contactPhone: e.target.value })}
+                />
+              </div>
+              <div className="admin-form-group">
+                <label className="admin-form-label">Currency</label>
+                <select
+                  className="admin-form-select"
+                  value={settings.currency || 'INR'}
+                  onChange={e => setSettings({ ...settings, currency: e.target.value })}
+                >
+                  <option value="INR">INR (₹)</option>
+                </select>
+              </div>
+            </div>
+            <div className="admin-form-row">
+              <div className="admin-form-group">
+                <label className="admin-form-label">Low Stock Threshold (Alert limit)</label>
+                <input
+                  type="number"
+                  min={1}
+                  className="admin-form-input"
+                  value={settings.lowStockThreshold ?? 10}
+                  onChange={e => setSettings({ ...settings, lowStockThreshold: Number(e.target.value) || 0 })}
+                />
+              </div>
+            </div>
           </div>
-          <div className="admin-form-group">
-            <label className="admin-form-label">Contact Email</label>
-            <input 
-              type="email" 
-              className="admin-form-input" 
-              value={settings.email} 
-              onChange={e => setSettings({...settings, email: e.target.value})}
-            />
-          </div>
-        </div>
-        <div className="admin-form-row">
-          <div className="admin-form-group">
-            <label className="admin-form-label">Phone Number</label>
-            <input 
-              type="text" 
-              className="admin-form-input" 
-              value={settings.phone} 
-              onChange={e => setSettings({...settings, phone: e.target.value})}
-            />
-          </div>
-          <div className="admin-form-group">
-            <label className="admin-form-label">Currency</label>
-            <select 
-              className="admin-form-select"
-              value={settings.currency}
-              onChange={e => setSettings({...settings, currency: e.target.value})}
-            >
-              <option>INR (₹)</option>
-              <option>INR (₹)</option>
-            </select>
-          </div>
-        </div>
-        <div className="admin-form-row">
-          <div className="admin-form-group">
-            <label className="admin-form-label">Low Stock Threshold (Alert limit)</label>
-            <input 
-              type="number" 
-              className="admin-form-input" 
-              value={settings.lowStockThreshold || 10} 
-              onChange={e => setSettings({...settings, lowStockThreshold: Number(e.target.value)})}
-            />
-          </div>
-        </div>
-      </div>
 
-      <div className="admin-form-card animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
-        <h3>Tax & Legal</h3>
-        <div className="admin-form-row">
-          <div className="admin-form-group">
-            <label className="admin-form-label">Default GST Rate (%)</label>
-            <input 
-              type="number" 
-              className="admin-form-input" 
-              value={settings.gstRate} 
-              onChange={e => setSettings({...settings, gstRate: e.target.value})}
-            />
+          <div className="admin-form-card animate-fade-in-up">
+            <h3>Tax &amp; Legal</h3>
+            <div className="admin-form-row">
+              <div className="admin-form-group">
+                <label className="admin-form-label">Default GST Rate (%)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={28}
+                  className="admin-form-input"
+                  value={settings.taxRate ?? settings.gstRate ?? 18}
+                  onChange={e => setSettings({ ...settings, taxRate: Number(e.target.value) || 0 })}
+                />
+              </div>
+              <div className="admin-form-group">
+                <label className="admin-form-label">Company GSTIN</label>
+                <input
+                  type="text"
+                  className="admin-form-input"
+                  value={settings.gstin || ''}
+                  onChange={e => setSettings({ ...settings, gstin: e.target.value.toUpperCase() })}
+                />
+              </div>
+            </div>
           </div>
-          <div className="admin-form-group">
-            <label className="admin-form-label">Company GSTIN</label>
-            <input 
-              type="text" 
-              className="admin-form-input" 
-              value={settings.gstin} 
-              onChange={e => setSettings({...settings, gstin: e.target.value})}
-            />
+        </>
+      )}
+
+      {activeTab === 'payment' && (
+        <div className="admin-form-card animate-fade-in-up">
+          <h3>Payment Gateways</h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 14, borderBottom: '1px solid var(--admin-border-light)' }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 15 }}>Razorpay Online Checkout</div>
+                <div style={{ fontSize: 13, color: '#64748b' }}>Accept Credit/Debit Cards, UPI, and Net Banking via Razorpay</div>
+              </div>
+              <button
+                type="button"
+                className={`admin-toggle ${settings.razorpayEnabled ? 'admin-toggle--on' : ''}`}
+                onClick={() => setSettings({ ...settings, razorpayEnabled: !settings.razorpayEnabled })}
+              />
+            </div>
+
+            <div className="admin-form-group">
+              <label className="admin-form-label">Razorpay Checkout Label</label>
+              <input
+                type="text"
+                className="admin-form-input"
+                value={settings.razorpayLabel || ''}
+                onChange={e => setSettings({ ...settings, razorpayLabel: e.target.value })}
+              />
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6 }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 15 }}>Cash on Delivery (COD)</div>
+                <div style={{ fontSize: 13, color: '#64748b' }}>Allow clinics and doctors to pay upon delivery</div>
+              </div>
+              <button
+                type="button"
+                className={`admin-toggle ${settings.codEnabled ? 'admin-toggle--on' : ''}`}
+                onClick={() => setSettings({ ...settings, codEnabled: !settings.codEnabled })}
+              />
+            </div>
           </div>
         </div>
-      </div>
+      )}
+
+      {activeTab === 'shipping' && (
+        <div className="admin-form-card animate-fade-in-up">
+          <h3>Shipping Methods &amp; Charges</h3>
+          <div className="admin-form-row">
+            <div className="admin-form-group">
+              <label className="admin-form-label">Free Shipping Minimum Order (₹)</label>
+              <input
+                type="number"
+                min={0}
+                className="admin-form-input"
+                value={settings.freeShippingThreshold ?? 500}
+                onChange={e => setSettings({ ...settings, freeShippingThreshold: Number(e.target.value) || 0 })}
+              />
+              <div className="admin-form-hint">Orders above this amount receive free standard delivery</div>
+            </div>
+            <div className="admin-form-group">
+              <label className="admin-form-label">Standard Flat Shipping Fee (₹)</label>
+              <input
+                type="number"
+                min={0}
+                className="admin-form-input"
+                value={settings.flatShippingFee ?? 50}
+                onChange={e => setSettings({ ...settings, flatShippingFee: Number(e.target.value) || 0 })}
+              />
+            </div>
+          </div>
+          <div className="admin-form-row">
+            <div className="admin-form-group">
+              <label className="admin-form-label">Estimated Delivery Window</label>
+              <input
+                type="text"
+                className="admin-form-input"
+                value={settings.deliveryWindow || ''}
+                onChange={e => setSettings({ ...settings, deliveryWindow: e.target.value })}
+              />
+            </div>
+            <div className="admin-form-group">
+              <label className="admin-form-label">Same-Day Dispatch Cutoff</label>
+              <input
+                type="text"
+                className="admin-form-input"
+                value={settings.dispatchCutoff || ''}
+                onChange={e => setSettings({ ...settings, dispatchCutoff: e.target.value })}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'notifications' && (
+        <div className="admin-form-card animate-fade-in-up">
+          <h3>Email &amp; System Notifications</h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {[
+              { key: 'orderEmailAlerts', title: 'Customer Order Confirmation Emails', desc: 'Send automated PDF invoice & confirmation when an order is placed' },
+              { key: 'adminOrderAlerts', title: 'Admin New Order Alerts', desc: 'Notify administrator inbox on new prepaid or COD orders' },
+              { key: 'lowStockAlerts', title: 'Low Stock Alerts', desc: 'Generate system inbox alerts when inventory reaches threshold or runs out' },
+              { key: 'vendorAlertEmails', title: 'Vendor Application Alerts', desc: 'Alert admin sidebar badge when new suppliers apply for approval' },
+            ].map(opt => (
+              <div key={opt.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 14, borderBottom: '1px solid var(--admin-border-light)' }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>{opt.title}</div>
+                  <div style={{ fontSize: 13, color: '#64748b' }}>{opt.desc}</div>
+                </div>
+                <button
+                  type="button"
+                  className={`admin-toggle ${settings[opt.key] ? 'admin-toggle--on' : ''}`}
+                  onClick={() => setSettings({ ...settings, [opt.key]: !settings[opt.key] })}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {toast && createPortal(
         <div className={`admin-toast admin-toast--${toast.type}`}><span className="material-symbols-outlined">check_circle</span>{toast.msg}</div>,

@@ -13,16 +13,57 @@ const normalizeApiBaseUrl = () => {
 
 export const API_URL = normalizeApiBaseUrl();
 
+// In-memory auth token fallback (used alongside HttpOnly cookies; never stored in localStorage)
+let memoryToken = null;
+export const setAuthToken = (token) => {
+  memoryToken = token || null;
+};
+export const getAuthToken = () => memoryToken;
+
+const clearSensitiveStorage = () => {
+  try {
+    localStorage.removeItem('snapdent_token');
+    localStorage.removeItem('snapdent_user');
+    localStorage.removeItem('snapdent_admin');
+    localStorage.removeItem('snapdent_vendors');
+  } catch (e) {}
+};
+
+// Proactively clean any legacy sensitive localStorage keys from earlier sessions
+clearSensitiveStorage();
+
+const isProtectedPath = (pathname) => {
+  if (pathname.startsWith('/admin')) {
+    return !(
+      pathname.startsWith('/admin/login') ||
+      pathname.startsWith('/admin/setup') ||
+      pathname.startsWith('/admin/forgot-password') ||
+      pathname.startsWith('/admin/reset-password')
+    );
+  }
+  if (pathname.startsWith('/vendor')) {
+    return !(
+      pathname.startsWith('/vendor/login') ||
+      pathname.startsWith('/vendor/register')
+    );
+  }
+  return (
+    pathname === '/profile' ||
+    pathname === '/shipping' ||
+    pathname === '/payment' ||
+    pathname === '/order-success'
+  );
+};
+
 /**
- * Base API client with JWT interceptor.
+ * Base API client with HttpOnly cookie credentials + memory token fallback.
  */
 const api = async (endpoint, options = {}) => {
-  const token = localStorage.getItem('snapdent_token');
-
   const config = {
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      ...(token && { Authorization: `Bearer ${token}` }),
+      ...(memoryToken && { Authorization: `Bearer ${memoryToken}` }),
       ...options.headers,
     },
     ...options,
@@ -45,20 +86,13 @@ const api = async (endpoint, options = {}) => {
 
   if (!response.ok) {
     if (response.status === 401) {
-      localStorage.removeItem('snapdent_token');
-      localStorage.removeItem('snapdent_user');
-      localStorage.removeItem('snapdent_admin');
-      // Redirect to login if not already on an auth/recovery/setup route
+      memoryToken = null;
+      clearSensitiveStorage();
       const p = window.location.pathname;
-      const isAuthRoute =
-        p.includes('/login') ||
-        p.includes('/signup') ||
-        p.includes('/register') ||
-        p.includes('/forgot-password') ||
-        p.includes('/reset-password') ||
-        p.includes('/admin/setup');
-      if (!isAuthRoute) {
-        window.location.href = p.startsWith('/admin') ? '/admin/login' : '/login';
+      if (isProtectedPath(p)) {
+        if (p.startsWith('/admin')) window.location.href = '/admin/login';
+        else if (p.startsWith('/vendor')) window.location.href = '/vendor/login';
+        else window.location.href = '/login';
       }
     }
     throw new Error(data.error || 'Something went wrong');
@@ -74,12 +108,12 @@ export const del = (endpoint) => api(endpoint, { method: 'DELETE' });
 export const upload = (endpoint, formData) => api(endpoint, { method: 'POST', body: formData });
 
 export const getBlob = async (endpoint) => {
-  const token = localStorage.getItem('snapdent_token');
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const response = await fetch(`${API_URL}${cleanEndpoint}`, {
     method: 'GET',
+    credentials: 'include',
     headers: {
-      ...(token && { Authorization: `Bearer ${token}` }),
+      ...(memoryToken && { Authorization: `Bearer ${memoryToken}` }),
     },
   });
   if (!response.ok) throw new Error('Download failed');

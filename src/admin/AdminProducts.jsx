@@ -5,6 +5,7 @@ import Papa from 'papaparse';
 import { createProduct, updateProduct, deleteProduct, bulkUploadProducts } from '../api/products';
 import { upload } from '../api/client';
 import { loadStoreFromAPI } from '../store';
+import { formatINR } from '../utils/format';
 
 export default function AdminProducts() {
   const store = useStore();
@@ -593,7 +594,7 @@ export default function AdminProducts() {
                     </div>
                   </td>
                   <td>{p.category}</td>
-                  <td style={{ fontWeight: 600 }}>₹{p.price.toLocaleString()}</td>
+                  <td style={{ fontWeight: 600 }}>{formatINR(p.price)}</td>
                   <td>
                     {p.vendor ? (
                       <span style={{ fontSize: 13, background: 'var(--admin-bg)', padding: '2px 8px', borderRadius: 4 }}>

@@ -1,55 +1,72 @@
 import { createContext, useContext, useState, useEffect } from 'react';
-import { getProfile } from '../api/auth.js';
+import { getProfile, logoutUser } from '../api/auth.js';
+import { setAuthToken } from '../api/client.js';
+import { addToCart, getCart } from '../api/cart.js';
+import { updateStore } from '../store.js';
 
 const AuthContext = createContext(null);
+
+const clearAllAppStorage = () => {
+  try {
+    Object.keys(localStorage).forEach(key => {
+      if (key.startsWith('snapdent_')) {
+        localStorage.removeItem(key);
+      }
+    });
+  } catch (e) {}
+};
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem('snapdent_token');
-    const cachedUser = localStorage.getItem('snapdent_user');
-    if (token) {
-      if (cachedUser) {
-        try {
-          setUser(JSON.parse(cachedUser));
-        } catch (e) {}
-      }
-      getProfile()
-        .then((data) => {
+    // Attempt session restore exclusively via HttpOnly cookie + /auth/me
+    getProfile()
+      .then((data) => {
+        if (data?.user) {
           setUser(data.user);
-          localStorage.setItem('snapdent_user', JSON.stringify(data.user));
-        })
-        .catch((err) => {
-          if (err?.message?.includes('401') || err?.message?.includes('Unauthorized')) {
-            localStorage.removeItem('snapdent_token');
-            localStorage.removeItem('snapdent_user');
-            localStorage.removeItem('snapdent_admin');
-            setUser(null);
-          }
-        })
-        .finally(() => setLoading(false));
-    } else {
-      setLoading(false);
-    }
+        }
+      })
+      .catch(() => {
+        setAuthToken(null);
+        setUser(null);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
-  const login = (token, userData) => {
-    localStorage.setItem('snapdent_token', token);
-    localStorage.setItem('snapdent_user', JSON.stringify(userData));
-    if (userData.role === 'admin') {
-      localStorage.setItem('snapdent_admin', 'true');
-    } else {
-      localStorage.removeItem('snapdent_admin');
-    }
+  const syncGuestCartToAccount = async () => {
+    try {
+      const savedGuestCart = JSON.parse(localStorage.getItem('snapdent_cart') || '[]');
+      if (Array.isArray(savedGuestCart) && savedGuestCart.length > 0) {
+        for (const item of savedGuestCart) {
+          if (item?.id) {
+            await addToCart(item.id, item.qty || 1, item.variant || '', item.note || '').catch(() => {});
+          }
+        }
+      }
+      const serverCart = await getCart().catch(() => null);
+      if (serverCart?.cart) {
+        updateStore('cart', serverCart.cart);
+      }
+    } catch (e) {}
+  };
+
+  const login = async (token, userData) => {
+    // Store token only in JS memory (backend also sets HttpOnly cookie); never persist JWT/admin flag to localStorage
+    setAuthToken(token);
     setUser(userData);
+    if (userData?.role === 'customer') {
+      await syncGuestCartToAccount();
+    }
   };
 
   const logout = () => {
-    localStorage.removeItem('snapdent_token');
-    localStorage.removeItem('snapdent_user');
-    localStorage.removeItem('snapdent_admin');
+    logoutUser().catch(() => {});
+    setAuthToken(null);
+    clearAllAppStorage();
+    updateStore('cart', []);
+    updateStore('appliedDiscount', null);
     setUser(null);
   };
 

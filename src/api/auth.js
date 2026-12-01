@@ -9,6 +9,7 @@ export const registerUser = (name, email, password, confirmPassword) =>
     ...(confirmPassword !== undefined ? { confirmPassword } : {}),
   });
 export const adminLoginUser = (email, password) => post('/auth/admin/login', { email, password });
+export const logoutUser = () => post('/auth/logout', {});
 export const getProfile = () => get('/auth/me');
 export const updateProfile = (data) => put('/auth/profile', data);
 

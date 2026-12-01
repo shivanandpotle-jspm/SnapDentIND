@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../store';
 import { getDashboardStats } from '../api/admin';
+import { formatINR } from '../utils/format';
 
 export default function AdminDashboard() {
   const store = useStore();
@@ -81,7 +82,7 @@ export default function AdminDashboard() {
           </div>
           <div className="admin-stat-card__info">
             <div className="admin-stat-card__label">Total Revenue</div>
-            <div className="admin-stat-card__value">₹{stats.totalRevenue.toLocaleString()}</div>
+            <div className="admin-stat-card__value">{formatINR(stats.totalRevenue)}</div>
           </div>
         </div>
         <div className="admin-stat-card">
@@ -142,7 +143,7 @@ export default function AdminDashboard() {
                     )}
                   </td>
                   <td>{o.user?.name || 'Guest'}</td>
-                  <td>₹{o.total.toLocaleString()}</td>
+                  <td>{formatINR(o.total)}</td>
                   <td>{statusBadge(o.status)}</td>
                   <td style={{ color: '#64748b' }}>{new Date(o.createdAt).toLocaleDateString()}</td>
                 </tr>
@@ -181,7 +182,7 @@ export default function AdminDashboard() {
                     </div>
                   </td>
                   <td>{p.category}</td>
-                  <td style={{ fontWeight: 600 }}>₹{p.price.toLocaleString()}</td>
+                  <td style={{ fontWeight: 600 }}>{formatINR(p.price)}</td>
                   <td>
                     <span className={`admin-badge ${p.inStock ? 'admin-badge--active' : 'admin-badge--danger'}`}>
                       {p.inStock ? 'In Stock' : 'Out of Stock'}

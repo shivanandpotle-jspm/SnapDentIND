@@ -3,7 +3,7 @@ import { body } from 'express-validator';
 import { validate } from '../middleware/validate.js';
 import { protect } from '../middleware/auth.js';
 import {
-  register, login, adminLogin, getMe, updateProfile,
+  register, login, adminLogin, logoutUser, getMe, updateProfile,
   forgotPassword, resetPassword, verifyEmail, registerVendor,
 } from '../controllers/auth.controller.js';
 
@@ -36,6 +36,7 @@ router.post('/admin/login', [
   validate,
 ], adminLogin);
 
+router.post('/logout', logoutUser);
 router.get('/me', protect, getMe);
 router.put('/profile', protect, updateProfile);
 

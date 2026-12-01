@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import User from '../models/User.js';
-import { generateToken } from '../middleware/auth.js';
+import { generateToken, setAuthCookie, clearAuthCookie } from '../middleware/auth.js';
 import { sendVerificationEmail, sendPasswordResetEmail } from '../services/email.service.js';
 
 const getFrontendUrl = () =>
@@ -47,6 +47,7 @@ export const register = async (req, res, next) => {
     }
 
     const token = generateToken(user._id);
+    if (typeof res.cookie === 'function') setAuthCookie(res, token);
 
     res.status(201).json({
       success: true,
@@ -81,6 +82,7 @@ export const login = async (req, res, next) => {
     }
 
     const token = generateToken(user._id);
+    if (typeof res.cookie === 'function') setAuthCookie(res, token);
 
     res.json({
       success: true,
@@ -96,6 +98,14 @@ export const login = async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+};
+
+/**
+ * POST /api/auth/logout — Clear auth HttpOnly cookie
+ */
+export const logoutUser = (req, res) => {
+  if (typeof res.clearCookie === 'function') clearAuthCookie(res);
+  res.json({ success: true, message: 'Logged out successfully.' });
 };
 
 /**
@@ -138,6 +148,7 @@ export const adminLogin = async (req, res, next) => {
     }
 
     const token = generateToken(user._id);
+    if (typeof res.cookie === 'function') setAuthCookie(res, token);
 
     res.json({
       success: true,

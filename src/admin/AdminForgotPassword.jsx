@@ -7,7 +7,7 @@ export default function AdminForgotPassword() {
       icon="admin_panel_settings"
       title="Admin Password Recovery"
       subtitle="Enter your administrator email address to receive a secure reset link"
-      placeholder="admin@snapdent.com"
+      placeholder="Enter administrator email"
       loginPath="/admin/login"
       loginLabel="Admin Login"
       onSubmitEmail={adminForgotPassword}

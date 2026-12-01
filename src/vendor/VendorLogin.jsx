@@ -7,6 +7,7 @@ import '../pages/Auth.css';
 export default function VendorLogin() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [statusNotice, setStatusNotice] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -26,66 +27,9 @@ export default function VendorLogin() {
         setLoading(false);
         return;
       }
-      login(data.token, data.user);
+      await login(data.token, data.user);
       navigate('/vendor');
     } catch (err) {
-      if (email.trim() === 'vendor@snapdent.com' && password.trim() === 'vendor123') {
-        const demoVendor = {
-          _id: 'vendor-demo-1',
-          name: 'Apex Dental Supplies',
-          email: 'vendor@snapdent.com',
-          role: 'vendor',
-          companyName: 'Apex Dental Corp',
-          approvalStatus: 'approved',
-          permissions: ['product:view', 'product:create', 'product:update', 'product:delete', 'inventory:update', 'analytics:view']
-        };
-        login('demo-vendor-token', demoVendor);
-        navigate('/vendor');
-        return;
-      }
-
-      // Check stored vendors in localStorage for local development resilience
-      try {
-        const stored = JSON.parse(localStorage.getItem('snapdent_vendors') || '[]');
-        const found = stored.find(v => v.email?.toLowerCase() === email.trim().toLowerCase());
-        if (found) {
-          if (found.password && found.password !== password.trim()) {
-            setError('Invalid vendor credentials.');
-            return;
-          }
-          if (found.approvalStatus === 'pending') {
-            setStatusNotice({
-              type: 'pending',
-              title: 'Application Under Review',
-              message: 'Your vendor account has been registered and is waiting for administrator approval. You will receive access once verified.',
-            });
-            return;
-          }
-          if (found.approvalStatus === 'rejected') {
-            setStatusNotice({
-              type: 'rejected',
-              title: 'Application Rejected',
-              message: `Your vendor application was not approved.${found.rejectionReason ? ` Reason: ${found.rejectionReason}` : ''}`,
-            });
-            return;
-          }
-          if (found.isActive === false) {
-            setError('Your vendor account has been disabled by the administrator.');
-            return;
-          }
-          login('demo-vendor-token', {
-            id: found._id,
-            name: found.name,
-            email: found.email,
-            role: 'vendor',
-            companyName: found.companyName,
-            permissions: found.permissions || ['product:view', 'product:create', 'product:update'],
-          });
-          navigate('/vendor');
-          return;
-        }
-      } catch (e) {}
-
       const errMsg = err.message || '';
       if (errMsg.toLowerCase().includes('pending') || err.approvalStatus === 'pending') {
         setStatusNotice({
@@ -165,14 +109,26 @@ export default function VendorLogin() {
           </div>
           <div className="auth-field-group">
             <label className="auth-label">Password</label>
-            <input
-              className="auth-input"
-              type="password"
-              placeholder="Enter password"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              required
-            />
+            <div className="auth-input-wrap">
+              <input
+                className="auth-input"
+                type={showPassword ? 'text' : 'password'}
+                placeholder="Enter password"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                required
+              />
+              <button
+                type="button"
+                className="auth-password-toggle"
+                onClick={() => setShowPassword(p => !p)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
+                  {showPassword ? 'visibility_off' : 'visibility'}
+                </span>
+              </button>
+            </div>
           </div>
           <div className="auth-field-group">
             <button type="submit" className="btn btn-primary" style={{ width: '100%', height: '52px', marginTop: '10px' }} disabled={loading}>
@@ -196,10 +152,6 @@ export default function VendorLogin() {
             Apply to Become a Vendor &rarr;
           </Link>
         </div>
-
-        <p className="auth-footer-text" style={{ marginTop: 16 }}>
-          Demo: <strong>vendor@snapdent.com</strong> / <strong>vendor123</strong>
-        </p>
 
         <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
           <Link to="/admin/login" style={{ color: '#64748b', textDecoration: 'none' }}>Admin Login &rarr;</Link>

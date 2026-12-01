@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { getCart } from '../api/cart';
 import { createOrder, verifyPayment } from '../api/orders';
 import { useStore } from '../store';
+import { formatINR } from '../utils/format';
 import './Checkout.css';
 
 const loadRazorpay = () => {
@@ -20,7 +21,7 @@ const loadRazorpay = () => {
 export default function Payment() {
   const store = useStore();
   const appliedDiscount = store.appliedDiscount;
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [cartItems, setCartItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -30,8 +31,9 @@ export default function Payment() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if (authLoading) return;
     if (!isAuthenticated) {
-      navigate('/login');
+      navigate('/login?redirect=/payment');
       return;
     }
 
@@ -50,7 +52,7 @@ export default function Payment() {
       }
       setLoading(false);
     }).catch(() => navigate('/cart'));
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, authLoading, navigate]);
 
   const subtotal = cartItems.reduce((s, i) => s + i.price * i.qty, 0);
   const shipping = subtotal > 500 ? 0 : 50;
@@ -194,7 +196,7 @@ export default function Payment() {
                 <div key={item.cartItemId || item.id} style={{ fontSize: 13 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                     <span style={{ fontWeight: 600, color: 'var(--on-surface)' }}>{item.name} × {item.qty}</span>
-                    <span style={{ fontWeight: 600 }}>₹{(item.price * item.qty).toFixed(2)}</span>
+                    <span style={{ fontWeight: 600 }}>{formatINR(item.price * item.qty)}</span>
                   </div>
                   {item.variant && <div style={{ fontSize: 12, color: 'var(--primary)' }}>Option: {item.variant}</div>}
                   {item.note && (
@@ -206,16 +208,16 @@ export default function Payment() {
               ))}
             </div>
           )}
-          <div className="summary-row"><span className="summary-label">Subtotal</span><span className="summary-value">₹{subtotal.toFixed(2)}</span></div>
+          <div className="summary-row"><span className="summary-label">Subtotal</span><span className="summary-value">{formatINR(subtotal)}</span></div>
           {appliedDiscount && (
             <div className="summary-row" style={{ color: 'var(--primary)' }}>
               <span className="summary-label">Discount ({appliedDiscount.code})</span>
-              <span className="summary-value">-₹{discountAmount.toFixed(2)}</span>
+              <span className="summary-value">-{formatINR(discountAmount)}</span>
             </div>
           )}
-          <div className="summary-row"><span className="summary-label">Shipping</span><span className="summary-value free-shipping-text">{shipping === 0 ? 'Free' : `₹${shipping.toFixed(2)}`}</span></div>
+          <div className="summary-row"><span className="summary-label">Shipping</span><span className="summary-value free-shipping-text">{shipping === 0 ? 'Free' : formatINR(shipping)}</span></div>
           <div className="summary-divider" />
-          <div className="summary-row summary-total"><span>Total</span><span>₹{total.toFixed(2)}</span></div>
+          <div className="summary-row summary-total"><span>Total</span><span>{formatINR(total)}</span></div>
         </aside>
       </div>
     </main>

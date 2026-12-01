@@ -30,7 +30,6 @@ export default function VendorProfile() {
       const res = await updateProfile(payload);
       if (res.user) {
         setUser(res.user);
-        localStorage.setItem('snapdent_user', JSON.stringify(res.user));
         showToast('Profile updated successfully!');
         setPassword('');
         setConfirmPassword('');

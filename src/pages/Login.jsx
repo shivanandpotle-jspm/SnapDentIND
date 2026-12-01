@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { loginUser } from '../api/auth';
 import './Auth.css';
@@ -11,7 +11,11 @@ export default function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { login } = useAuth();
+
+  const rawRedirect = searchParams.get('redirect');
+  const redirectTo = rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -20,8 +24,8 @@ export default function Login() {
 
     try {
       const data = await loginUser(email, password);
-      login(data.token, data.user);
-      navigate('/');
+      await login(data.token, data.user);
+      navigate(redirectTo);
     } catch (err) {
       setError(err.message || 'Invalid email or password.');
     } finally {
@@ -92,7 +96,7 @@ export default function Login() {
           </div>
         </form>
         <p className="auth-footer-text">
-          Don't have an account? <Link to="/signup" className="auth-link">Sign Up</Link>
+          Don't have an account? <Link to={rawRedirect ? `/signup?redirect=${encodeURIComponent(rawRedirect)}` : '/signup'} className="auth-link">Sign Up</Link>
         </p>
       </div>
     </main>

@@ -412,6 +412,69 @@
   font-size: 14px;
 }
 
+/* Pagination */
+.shop-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+
+.shop-page-btn,
+.shop-page-num {
+  height: 38px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--outline-variant);
+  background: var(--surface);
+  color: var(--on-surface);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.18s ease;
+}
+
+.shop-page-btn {
+  padding: 0 14px;
+  gap: 4px;
+}
+
+.shop-page-num {
+  min-width: 38px;
+  padding: 0 10px;
+}
+
+.shop-page-btn:hover:not(:disabled),
+.shop-page-num:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.shop-page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.shop-page-num--active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.shop-page-num--active:hover {
+  color: #ffffff;
+}
+
+.shop-page-ellipsis {
+  color: var(--on-surface-variant);
+  padding: 0 4px;
+  font-weight: 600;
+}
+
 /* ============================================
    RESPONSIVE BREAKPOINTS (ALL DEVICE SIZES)
    ============================================ */
