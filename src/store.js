@@ -63,6 +63,19 @@ const loadLocalBanners = () => {
   return defaultBanners;
 };
 
+const loadLocalTestimonials = () => {
+  try {
+    const saved = localStorage.getItem('snapdent_testimonials');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {
+    console.error('Error loading snapdent_testimonials', e);
+  }
+  return [];
+};
+
 const store = {
   products: loadLocalProducts(),
   categories: loadLocalCategories(),
@@ -101,32 +114,7 @@ const store = {
     { name: 'Endodontics', image: 'https://placehold.co/400x400/cbd5e1/1A3673?text=Endodontics' },
   ],
 
-  testimonials: [
-    {
-      name: 'Dr. Sarah Jenkins',
-      role: 'Lead Prosthodontist',
-      initials: 'DR',
-      quote: '"The quality of the digital prosthetic components has significantly improved our workflow and patient outcomes. Truly top-tier."',
-      color: 'secondary',
-      featured: false,
-    },
-    {
-      name: 'Dr. Michael Chen',
-      role: 'Implant Specialist',
-      initials: 'MC',
-      quote: '"Snapdent India\'s Korean (Oss.) compatible components are consistently precise. Highly recommend their entire product line for serious practitioners."',
-      color: 'primary',
-      featured: true,
-    },
-    {
-      name: 'Elena Patel',
-      role: 'Clinic Director',
-      initials: 'EP',
-      quote: '"The customer service paired with the high-quality general dental products makes Snapdent India our go-to supplier for everything."',
-      color: 'tertiary',
-      featured: false,
-    },
-  ],
+  testimonials: loadLocalTestimonials(),
 
   logos: {
     main: '/logo.png',
@@ -160,7 +148,8 @@ export const updateStore = (key, data) => {
       key === 'categories' ||
       key === 'discounts' ||
       key === 'cart' ||
-      key === 'banners'
+      key === 'banners' ||
+      key === 'testimonials'
     ) {
       localStorage.setItem(`snapdent_${key}`, JSON.stringify(data));
     }
@@ -228,6 +217,29 @@ export const loadBannersFromAPI = async () => {
 };
 
 /**
+ * Fetch doctor reviews / testimonials from API.
+ */
+export const loadTestimonialsFromAPI = async () => {
+  try {
+    const res = await get('/testimonials');
+
+    if (Array.isArray(res?.testimonials)) {
+      store.testimonials = res.testimonials;
+
+      try {
+        localStorage.setItem('snapdent_testimonials', JSON.stringify(res.testimonials));
+      } catch (e) {}
+
+      listeners.forEach(listener => listener());
+
+      return res.testimonials;
+    }
+  } catch (e) {
+    console.warn('Error fetching testimonials:', e.message);
+  }
+};
+
+/**
  * Fetch ALL products from the backend.
  *
  * Products are requested in batches of PAGE_SIZE.
@@ -278,11 +290,13 @@ export const loadStoreFromAPI = async () => {
       categoriesRes,
       discountsRes,
       bannersRes,
+      testimonialsRes,
     ] = await Promise.all([
       fetchAllProducts(),
       get('/categories'),
       get('/discounts'),
       get('/banners').catch(() => ({ banners: [] })),
+      get('/testimonials').catch(() => null),
     ]);
 
     // Map API products to the frontend format.
@@ -344,6 +358,10 @@ export const loadStoreFromAPI = async () => {
       store.banners = bannersRes.banners;
     }
 
+    if (Array.isArray(testimonialsRes?.testimonials)) {
+      store.testimonials = testimonialsRes.testimonials;
+    }
+
     store.loaded = true;
 
     // Save the complete catalogue locally.
@@ -353,6 +371,10 @@ export const loadStoreFromAPI = async () => {
 
       if (bannersRes?.banners && bannersRes.banners.length > 0) {
         localStorage.setItem('snapdent_banners', JSON.stringify(bannersRes.banners));
+      }
+
+      if (Array.isArray(testimonialsRes?.testimonials)) {
+        localStorage.setItem('snapdent_testimonials', JSON.stringify(testimonialsRes.testimonials));
       }
     } catch (e) {
       console.error('Error saving API data to localStorage:', e);

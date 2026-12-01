@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { label: 'Inventory', icon: 'warehouse', path: '/admin/inventory' },
   { label: 'Discounts & Offers', icon: 'sell', path: '/admin/discounts' },
   { label: 'Promotional Banners', icon: 'ad_units', path: '/admin/banners' },
+  { label: 'Doctor Reviews', icon: 'reviews', path: '/admin/reviews' },
   { section: 'Sales & Users' },
   { label: 'Orders', icon: 'receipt_long', path: '/admin/orders' },
   { label: 'Customers', icon: 'group', path: '/admin/customers' },

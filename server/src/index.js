@@ -20,6 +20,7 @@ import contactRoutes from './routes/contact.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import vendorRoutes from './routes/vendor.routes.js';
 import bannerRoutes from './routes/banner.routes.js';
+import testimonialRoutes from './routes/testimonial.routes.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -144,6 +145,7 @@ const routes = [
   ['/admin/vendors', vendorRoutes],
   ['/vendor', vendorRoutes],
   ['/banners', bannerRoutes],
+  ['/testimonials', testimonialRoutes],
 ];
 
 routes.forEach(([routePath, router]) => {

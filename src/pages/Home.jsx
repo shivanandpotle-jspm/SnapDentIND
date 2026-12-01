@@ -7,6 +7,8 @@ export default function Home() {
   const store = useStore();
   const { products, heroImages, categoryImages, testimonials } = store;
   const featured = products.slice(0, 2);
+  const activeTestimonials = (testimonials || []).filter(t => t.status !== 'Disabled');
+  const trustAvatars = activeTestimonials.slice(0, 3);
 
   return (
     <>
@@ -32,9 +34,35 @@ export default function Home() {
             </div>
             <div className="hero__trust">
               <div className="hero__avatars">
-                <div className="hero__avatar" style={{ background: 'var(--secondary-container)' }}>DR</div>
-                <div className="hero__avatar" style={{ background: 'var(--primary-container)' }}>MC</div>
-                <div className="hero__avatar" style={{ background: 'var(--tertiary-container)' }}>EP</div>
+                {trustAvatars.length > 0 ? (
+                  trustAvatars.map((t, idx) => (
+                    t.avatar ? (
+                      <img
+                        key={t.id || t._id || idx}
+                        src={t.avatar}
+                        alt={t.name}
+                        className="hero__avatar"
+                        style={{ objectFit: 'cover' }}
+                      />
+                    ) : (
+                      <div
+                        key={t.id || t._id || idx}
+                        className="hero__avatar"
+                        style={{
+                          background: idx === 1 ? 'var(--primary-container)' : idx === 2 ? 'var(--tertiary-container)' : 'var(--secondary-container)',
+                        }}
+                      >
+                        {t.initials || 'DR'}
+                      </div>
+                    )
+                  ))
+                ) : (
+                  <>
+                    <div className="hero__avatar" style={{ background: 'var(--secondary-container)' }}>DR</div>
+                    <div className="hero__avatar" style={{ background: 'var(--primary-container)' }}>MC</div>
+                    <div className="hero__avatar" style={{ background: 'var(--tertiary-container)' }}>EP</div>
+                  </>
+                )}
               </div>
               <p className="hero__trust-text">Trusted by <strong style={{ color: 'var(--primary)' }}>500+</strong> clinics nationwide</p>
             </div>
@@ -129,28 +157,48 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Testimonials */}
-      <section className="section-gap container-max">
-        <h2 className="section-title" style={{ textAlign: 'center', color: 'var(--primary)' }}>Trusted by Professionals</h2>
-        <div className="testimonials-grid">
-          {testimonials.map((t, i) => (
-            <div
-              key={t.name}
-              className={`testimonial-card ${t.featured ? 'testimonial-card--featured' : ''}`}
-            >
-              <span className="material-symbols-outlined testimonial-quote">format_quote</span>
-              <div className="testimonial-header">
-                <div className="testimonial-avatar" data-color={t.color}>{t.initials}</div>
-                <div>
-                  <h4 className="testimonial-name">{t.name}</h4>
-                  <p className="testimonial-role">{t.role}</p>
+      {/* Doctor Reviews / Testimonials */}
+      {activeTestimonials.length > 0 && (
+        <section className="section-gap container-max">
+          <h2 className="section-title" style={{ textAlign: 'center', color: 'var(--primary)' }}>Trusted by Professionals</h2>
+          <div className="testimonials-grid">
+            {activeTestimonials.map((t, i) => {
+              const cleanQuote = (t.quote || '').replace(/^["“]+|["”]+$/g, '');
+              return (
+                <div
+                  key={t.id || t._id || `${t.name}-${i}`}
+                  className={`testimonial-card ${t.featured ? 'testimonial-card--featured' : ''}`}
+                >
+                  <span className="material-symbols-outlined testimonial-quote">format_quote</span>
+                  <div className="testimonial-header">
+                    {t.avatar ? (
+                      <img src={t.avatar} alt={t.name} className="testimonial-avatar-img" />
+                    ) : (
+                      <div className="testimonial-avatar" data-color={t.color || 'secondary'}>{t.initials || 'DR'}</div>
+                    )}
+                    <div>
+                      <h4 className="testimonial-name">{t.name}</h4>
+                      <p className="testimonial-role">{t.role}</p>
+                    </div>
+                  </div>
+                  <div className="testimonial-stars" aria-label={`Rated ${t.rating || 5} out of 5`}>
+                    {[...Array(5)].map((_, idx) => (
+                      <span
+                        key={idx}
+                        className="material-symbols-outlined"
+                        style={{ fontSize: 16, fontVariationSettings: `'FILL' ${idx < (t.rating || 5) ? 1 : 0}` }}
+                      >
+                        star
+                      </span>
+                    ))}
+                  </div>
+                  <p className="testimonial-text">&ldquo;{cleanQuote}&rdquo;</p>
                 </div>
-              </div>
-              <p className="testimonial-text">{t.quote}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Trust Indicators */}
       <section className="section-gap container-max">
