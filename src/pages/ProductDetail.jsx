@@ -115,6 +115,8 @@ export default function ProductDetail() {
           category: product.category,
           material: product.material || '',
           inStock: product.inStock,
+          hsnCode: product.hsnCode || '',
+          gstRate: Number(product.gstRate) || 0,
           qty,
           variant: selectedSize,
           note: cleanNote,
@@ -220,7 +222,14 @@ export default function ProductDetail() {
               <span style={{ color: 'var(--on-surface-variant)' }}>({product.numReviews} review{product.numReviews > 1 ? 's' : ''})</span>
             </div>
           )}
-          <p className="product-price">{formatINR(product.price)}</p>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+            <p className="product-price" style={{ marginBottom: 0 }}>{formatINR(product.price)}</p>
+            {Number(product.gstRate) > 0 && (
+              <span style={{ fontSize: 13, fontWeight: 600, color: '#475569' }}>
+                + {product.gstRate}% GST {product.hsnCode ? `(HSN: ${product.hsnCode})` : ''}
+              </span>
+            )}
+          </div>
           <p className="product-short-desc">{product.description}</p>
           
           <div className="product-divider"></div>
@@ -336,6 +345,16 @@ export default function ProductDetail() {
                   <tr>
                     <th>Category</th>
                     <td>{product.category}</td>
+                  </tr>
+                  {product.hsnCode && (
+                    <tr>
+                      <th>HSN / ACS Code</th>
+                      <td>{product.hsnCode}</td>
+                    </tr>
+                  )}
+                  <tr>
+                    <th>GST Rate</th>
+                    <td>{Number(product.gstRate) || 0}% (Exclusive)</td>
                   </tr>
                 </tbody>
               </table>

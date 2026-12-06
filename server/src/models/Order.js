@@ -10,6 +10,17 @@ const orderItemSchema = new mongoose.Schema({
   qty: { type: Number, required: true, min: 1 },
   variant: { type: String, default: '' },
   note: { type: String, default: '', trim: true, maxlength: 500 },
+  hsnCode: { type: String, default: '', trim: true, uppercase: true },
+  gstRate: { type: Number, default: 0, min: 0, max: 28 },
+  discountAmount: { type: Number, default: 0 },
+  taxableAmount: { type: Number, default: 0 },
+  cgstRate: { type: Number, default: 0 },
+  cgstAmount: { type: Number, default: 0 },
+  sgstRate: { type: Number, default: 0 },
+  sgstAmount: { type: Number, default: 0 },
+  igstRate: { type: Number, default: 0 },
+  igstAmount: { type: Number, default: 0 },
+  itemTotal: { type: Number, default: 0 },
   image: String,
 }, { _id: false });
 
@@ -28,12 +39,18 @@ const orderSchema = new mongoose.Schema({
   shippingAddress: {
     firstName: { type: String, required: true },
     lastName: { type: String, required: true },
+    companyName: { type: String, default: '', trim: true },
+    gstin: { type: String, default: '', trim: true, uppercase: true },
     street: { type: String, required: true },
     city: { type: String, required: true },
     state: { type: String, required: true },
+    stateCode: { type: String, default: '' },
     postalCode: { type: String, required: true },
     phone: { type: String, required: true },
   },
+  sellerState: { type: String, default: 'Maharashtra' },
+  sellerStateCode: { type: String, default: '27' },
+  placeOfSupply: { type: String, default: '' },
   paymentMethod: {
     type: String,
     enum: ['card', 'upi', 'netbanking', 'cod'],
@@ -57,6 +74,18 @@ const orderSchema = new mongoose.Schema({
   },
   discountCode: String,
   shipping: {
+    type: Number,
+    default: 0,
+  },
+  cgstTotal: {
+    type: Number,
+    default: 0,
+  },
+  sgstTotal: {
+    type: Number,
+    default: 0,
+  },
+  igstTotal: {
     type: Number,
     default: 0,
   },

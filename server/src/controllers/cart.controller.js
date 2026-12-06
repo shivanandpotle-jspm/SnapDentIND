@@ -12,6 +12,8 @@ const formatCart = (user) =>
       image: item.product.images[0]?.url || '',
       category: item.product.category,
       material: item.product.material,
+      hsnCode: item.product.hsnCode || '',
+      gstRate: Number(item.product.gstRate) || 0,
       inStock: item.product.inStock,
       qty: item.qty,
       variant: item.variant || '',

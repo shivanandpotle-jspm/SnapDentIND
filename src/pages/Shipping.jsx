@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { getCart } from '../api/cart';
 import { useStore } from '../store';
 import { formatINR } from '../utils/format';
+import { INDIAN_STATES, computeCheckoutSummary, getStateCode } from '../utils/gst';
+import GstSummaryRows from '../components/GstSummaryRows';
 import './Checkout.css';
 
 export default function Shipping() {
@@ -18,6 +20,8 @@ export default function Shipping() {
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
+    companyName: '',
+    gstin: '',
     street: '',
     city: '',
     postalCode: '',
@@ -51,23 +55,27 @@ export default function Shipping() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    localStorage.setItem('snapdent_shipping', JSON.stringify(formData));
+    const payload = {
+      ...formData,
+      gstin: String(formData.gstin || '').trim().toUpperCase(),
+      stateCode: getStateCode(formData.state),
+    };
+    localStorage.setItem('snapdent_shipping', JSON.stringify(payload));
     navigate('/payment');
   };
 
-  const subtotal = cartItems.reduce((s, i) => s + i.price * i.qty, 0);
-  const shipping = subtotal > 500 ? 0 : 50;
-  
-  let discountAmount = 0;
-  if (appliedDiscount) {
-    if (appliedDiscount.type === 'percentage') {
-      discountAmount = subtotal * (appliedDiscount.value / 100);
-    } else {
-      discountAmount = appliedDiscount.value;
-    }
-  }
-
-  const total = Math.max(0, subtotal - discountAmount) + shipping;
+  const {
+    subtotal,
+    shipping,
+    discountAmount,
+    taxSummary,
+    total,
+  } = computeCheckoutSummary({
+    cartItems,
+    storeProducts: store.products || [],
+    appliedDiscount,
+    customerState: formData.state,
+  });
 
   if (loading) return <div style={{ textAlign: 'center', padding: '100px 0' }}>Loading checkout...</div>;
 
@@ -91,6 +99,18 @@ export default function Shipping() {
                   value={formData.lastName} onChange={e => setFormData({...formData, lastName: e.target.value})} />
               </div>
             </div>
+            <div className="checkout-form-row">
+              <div className="contact-field">
+                <label className="sidebar-label">Clinic / Company Name (Optional)</label>
+                <input type="text" className="input-field" placeholder="e.g. Smile Care Dental"
+                  value={formData.companyName || ''} onChange={e => setFormData({...formData, companyName: e.target.value})} />
+              </div>
+              <div className="contact-field">
+                <label className="sidebar-label">Buyer GSTIN (Optional)</label>
+                <input type="text" className="input-field" placeholder="15-digit GSTIN" maxLength={15}
+                  value={formData.gstin || ''} onChange={e => setFormData({...formData, gstin: e.target.value.toUpperCase()})} />
+              </div>
+            </div>
             <div className="contact-field">
               <label className="sidebar-label">Street Address</label>
               <input type="text" className="input-field" placeholder="123 Main St" required 
@@ -112,10 +132,9 @@ export default function Shipping() {
               <div className="contact-field">
                 <label className="sidebar-label">State</label>
                 <select className="input-field" value={formData.state} onChange={e => setFormData({...formData, state: e.target.value})}>
-                  <option>Maharashtra</option>
-                  <option>Delhi</option>
-                  <option>Karnataka</option>
-                  <option>Tamil Nadu</option>
+                  {INDIAN_STATES.map((s) => (
+                    <option key={s.code} value={s.name}>{s.name} ({s.code})</option>
+                  ))}
                 </select>
               </div>
               <div className="contact-field">
@@ -164,6 +183,7 @@ export default function Shipping() {
           <div className="summary-row"><span className="summary-label">Shipping</span><span className="summary-value">
             {shipping === 0 ? <span className="free-shipping-text">Free</span> : formatINR(shipping)}
           </span></div>
+          <GstSummaryRows taxSummary={taxSummary} />
           <div className="summary-divider" />
           <div className="summary-row summary-total"><span>Total</span><span>{formatINR(total)}</span></div>
         </aside>

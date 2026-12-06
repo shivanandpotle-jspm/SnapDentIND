@@ -305,6 +305,18 @@ export default function MyOrders() {
                   Order Summary
                 </h3>
                 <div className="detail-summary-row"><span>Subtotal</span><span>{formatINR(viewOrder.subtotal)}</span></div>
+                {viewOrder.discount > 0 && (
+                  <div className="detail-summary-row" style={{ color: 'var(--primary)' }}><span>Discount</span><span>-{formatINR(viewOrder.discount)}</span></div>
+                )}
+                {viewOrder.cgstTotal > 0 && (
+                  <div className="detail-summary-row"><span>CGST</span><span>{formatINR(viewOrder.cgstTotal)}</span></div>
+                )}
+                {viewOrder.sgstTotal > 0 && (
+                  <div className="detail-summary-row"><span>SGST</span><span>{formatINR(viewOrder.sgstTotal)}</span></div>
+                )}
+                {viewOrder.igstTotal > 0 && (
+                  <div className="detail-summary-row"><span>IGST</span><span>{formatINR(viewOrder.igstTotal)}</span></div>
+                )}
                 <div className="detail-summary-row"><span>Shipping</span><span>{viewOrder.shipping === 0 ? 'Free' : formatINR(viewOrder.shipping)}</span></div>
                 <div className="detail-summary-row total"><span>Total</span><span>{formatINR(viewOrder.total)}</span></div>
 

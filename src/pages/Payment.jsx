@@ -6,6 +6,8 @@ import { getCart } from '../api/cart';
 import { createOrder, verifyPayment } from '../api/orders';
 import { useStore } from '../store';
 import { formatINR } from '../utils/format';
+import { computeCheckoutSummary } from '../utils/gst';
+import GstSummaryRows from '../components/GstSummaryRows';
 import './Checkout.css';
 
 const loadRazorpay = () => {
@@ -54,19 +56,18 @@ export default function Payment() {
     }).catch(() => navigate('/cart'));
   }, [isAuthenticated, authLoading, navigate]);
 
-  const subtotal = cartItems.reduce((s, i) => s + i.price * i.qty, 0);
-  const shipping = subtotal > 500 ? 0 : 50;
-
-  let discountAmount = 0;
-  if (appliedDiscount) {
-    if (appliedDiscount.type === 'percentage') {
-      discountAmount = subtotal * (appliedDiscount.value / 100);
-    } else {
-      discountAmount = appliedDiscount.value;
-    }
-  }
-
-  const total = Math.max(0, subtotal - discountAmount) + shipping;
+  const {
+    subtotal,
+    shipping,
+    discountAmount,
+    taxSummary,
+    total,
+  } = computeCheckoutSummary({
+    cartItems,
+    storeProducts: store.products || [],
+    appliedDiscount,
+    customerState: shippingAddress?.state,
+  });
 
   const handlePlaceOrder = async () => {
     setError('');
@@ -216,6 +217,7 @@ export default function Payment() {
             </div>
           )}
           <div className="summary-row"><span className="summary-label">Shipping</span><span className="summary-value free-shipping-text">{shipping === 0 ? 'Free' : formatINR(shipping)}</span></div>
+          <GstSummaryRows taxSummary={taxSummary} />
           <div className="summary-divider" />
           <div className="summary-row summary-total"><span>Total</span><span>{formatINR(total)}</span></div>
         </aside>

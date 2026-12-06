@@ -53,7 +53,7 @@ export default function AdminSettings() {
     currency: 'INR',
     lowStockThreshold: 10,
     taxRate: 18,
-    gstin: '27AXMPP6694C1ZX',
+    gstin: '27AAAFJ2952L1Z7',
     razorpayEnabled: true,
     codEnabled: true,
     razorpayLabel: 'Card / UPI / Net Banking (Razorpay)',

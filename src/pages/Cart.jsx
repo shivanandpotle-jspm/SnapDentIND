@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { getCart, updateCartItem, removeFromCart } from '../api/cart';
 import { updateStore, useStore } from '../store';
 import { formatINR } from '../utils/format';
+import { computeCheckoutSummary, getSavedShippingState } from '../utils/gst';
+import GstSummaryRows from '../components/GstSummaryRows';
 import './Cart.css';
 
 export default function Cart() {
@@ -116,19 +118,18 @@ export default function Cart() {
     }
   };
 
-  const subtotal = cartItems.reduce((s, i) => s + (Number(i.price) || 0) * i.qty, 0);
-  const shipping = cartItems.length === 0 ? 0 : (subtotal > 500 ? 0 : 50);
-
-  let discountAmount = 0;
-  if (appliedDiscount) {
-    if (appliedDiscount.type === 'percentage') {
-      discountAmount = subtotal * (appliedDiscount.value / 100);
-    } else {
-      discountAmount = appliedDiscount.value;
-    }
-  }
-
-  const total = Math.max(0, subtotal - discountAmount) + shipping;
+  const {
+    subtotal,
+    shipping,
+    discountAmount,
+    taxSummary,
+    total,
+  } = computeCheckoutSummary({
+    cartItems,
+    storeProducts: store.products || [],
+    appliedDiscount,
+    customerState: getSavedShippingState(),
+  });
 
   if (loading || authLoading) {
     return (
@@ -299,6 +300,8 @@ export default function Cart() {
                 <span className="summary-value">-{formatINR(discountAmount)}</span>
               </div>
             )}
+
+            <GstSummaryRows taxSummary={taxSummary} />
 
             <div className="summary-divider" />
 

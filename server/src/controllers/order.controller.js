@@ -7,6 +7,13 @@ import { sendOrderConfirmationEmail, sendOrderStatusEmail } from '../services/em
 import { generateInvoicePDF } from '../utils/invoice.js';
 import ContactMessage from '../models/ContactMessage.js';
 import { getPermissions } from '../middleware/permissions.js';
+import {
+  calculateOrderTax,
+  getStateCode,
+  round2,
+  SELLER_STATE,
+  SELLER_STATE_CODE,
+} from '../utils/gst.js';
 
 /**
  * POST /api/orders — Create order + Razorpay payment order
@@ -19,9 +26,8 @@ export const createOrder = async (req, res, next) => {
       return res.status(400).json({ success: false, error: 'No items in order.' });
     }
 
-    // Validate items and compute totals from DB prices
-    const orderItems = [];
-    let subtotal = 0;
+    // Validate items and fetch authoritative DB prices, HSN codes & GST rates
+    const rawItems = [];
 
     for (const item of items) {
       const product = await Product.findById(item.product);
@@ -33,38 +39,58 @@ export const createOrder = async (req, res, next) => {
       }
 
       const price = product.discountPrice || product.price;
-      orderItems.push({
+      rawItems.push({
         product: product._id,
         name: product.name,
         price,
         qty: item.qty,
         variant: item.variant || '',
         note: item.note ? String(item.note).trim() : '',
+        hsnCode: product.hsnCode || '',
+        gstRate: Number(product.gstRate) || 0,
         image: product.images[0]?.url || '',
       });
-      subtotal += price * item.qty;
     }
 
-    const shipping = subtotal > 500 ? 0 : 50;
-    const tax = 0; // Can add GST calculation later
-    const total = Math.max(0, subtotal - discountAmount) + shipping + tax;
+    const customerState = shippingAddress?.state || SELLER_STATE;
+    const taxSummary = calculateOrderTax({
+      items: rawItems,
+      customerState,
+      discountAmount,
+      sellerState: SELLER_STATE,
+    });
+
+    const shipping = taxSummary.subtotal > 500 ? 0 : 50;
+    const tax = taxSummary.taxTotal;
+    const total = round2(taxSummary.taxableTotal + tax + shipping);
+
+    const enrichedAddress = {
+      ...shippingAddress,
+      stateCode: shippingAddress?.stateCode || getStateCode(customerState),
+    };
 
     const order = await Order.create({
       user: req.user._id,
-      items: orderItems,
-      shippingAddress,
+      items: taxSummary.items,
+      shippingAddress: enrichedAddress,
+      sellerState: SELLER_STATE,
+      sellerStateCode: SELLER_STATE_CODE,
+      placeOfSupply: customerState,
       paymentMethod,
-      subtotal,
-      discount: discountAmount,
+      subtotal: taxSummary.subtotal,
+      discount: taxSummary.discount,
       discountCode,
       shipping,
+      cgstTotal: taxSummary.cgstTotal,
+      sgstTotal: taxSummary.sgstTotal,
+      igstTotal: taxSummary.igstTotal,
       tax,
       total,
       statusHistory: [{ status: 'pending', note: 'Order placed' }],
     });
 
     // Deduct stock
-    for (const item of orderItems) {
+    for (const item of taxSummary.items) {
       const updatedProduct = await Product.findByIdAndUpdate(item.product, {
         $inc: { stock: -item.qty },
       }, { new: true });

@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore, updateStore } from '../store';
 import Papa from 'papaparse';
-import { createProduct, updateProduct, deleteProduct, bulkUploadProducts } from '../api/products';
+import { createProduct, updateProduct, deleteProduct, bulkUploadProducts, bulkUpdateProducts } from '../api/products';
 import { upload } from '../api/client';
 import { loadStoreFromAPI } from '../store';
 import { formatINR } from '../utils/format';
@@ -19,6 +19,9 @@ export default function AdminProducts() {
   const [toast, setToast] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
   const [productList, setProductList] = useState(products);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkHsn, setBulkHsn] = useState('');
+  const [bulkGst, setBulkGst] = useState('');
 
   useEffect(() => {
     // Force refresh the store from API to ensure we have the latest vendor products
@@ -32,7 +35,7 @@ export default function AdminProducts() {
   // Form state
   const emptyForm = {
     name: '', category: '', subcategory: '', price: '', discountPrice: '',
-    description: '', material: '', sku: '', stock: '50', status: 'Active',
+    description: '', material: '', sku: '', hsnCode: '', gstRate: '0', stock: '50', status: 'Active',
     badge: '', featured: false, visible: true, image: '', images: []
   };
   const [form, setForm] = useState(emptyForm);
@@ -69,7 +72,7 @@ export default function AdminProducts() {
     setForm({
       name: p.name, category: p.category, subcategory: p.subcategory || '',
       price: String(p.price), discountPrice: p.discountPrice ? String(p.discountPrice) : '', description: p.description,
-      material: p.material || '', sku: `SKU-${p.id}`, stock: String(p.stock ?? 50),
+      material: p.material || '', sku: p.sku || `SKU-${p.id}`, hsnCode: p.hsnCode || '', gstRate: String(p.gstRate ?? 0), stock: String(p.stock ?? 50),
       status: p.inStock ? 'Active' : 'Out of Stock', badge: p.badge || '',
       featured: !!p.badge, visible: true,
       image: pImages[0] || p.image || '',
@@ -110,6 +113,8 @@ export default function AdminProducts() {
       discountPrice: prodDiscountPrice,
       description: form.description,
       material: form.material,
+      hsnCode: String(form.hsnCode || '').trim().toUpperCase(),
+      gstRate: Number(form.gstRate) || 0,
       stock: prodStock,
       badge: form.badge || '',
       isFeatured: form.featured,
@@ -244,7 +249,7 @@ export default function AdminProducts() {
   };
 
   const downloadTemplate = () => {
-    const csvContent = 'name,category,subcategory,price,discountPrice,description,material,sku,stock,badge\nSample Drill,Restorative Dentistry,Burs,1200,,A high quality drill,Stainless Steel,SKU-DRILL-01,50,New\n';
+    const csvContent = 'name,category,subcategory,price,discountPrice,description,material,sku,hsnCode,gstRate,stock,badge\nSample Drill,Restorative Dentistry,Burs,1200,,A high quality drill,Stainless Steel,SKU-DRILL-01,90184900,12,50,New\n';
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
@@ -252,6 +257,130 @@ export default function AdminProducts() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  const handleExportCatalogCsv = () => {
+    const source = filtered.length > 0 && (search || catFilter !== 'All') ? filtered : productList;
+    if (!source || source.length === 0) {
+      showToast('No products to export', 'error');
+      return;
+    }
+
+    const rows = source.map(p => ({
+      id: p.id,
+      sku: p.sku || '',
+      name: p.name || '',
+      category: p.category || '',
+      subcategory: p.subcategory || '',
+      price: p.originalPrice ?? p.price ?? 0,
+      discountPrice: p.originalPrice && p.price !== p.originalPrice ? p.price : '',
+      stock: p.stock ?? 50,
+      material: p.material || '',
+      hsnCode: p.hsnCode || '',
+      gstRate: p.gstRate ?? 0,
+    }));
+
+    const csv = Papa.unparse(rows);
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute('download', `SnapDent_Catalog_${source.length}_Products.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast(`Exported ${source.length} products! Edit hsnCode & gstRate in Excel/Sheets, then use Bulk Update CSV.`, 'success');
+  };
+
+  const handleBulkUpdateCsv = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: async (results) => {
+        try {
+          const rows = (results.data || []).filter(r => r && (r.id || r._id || r.sku));
+          if (rows.length === 0) {
+            showToast('CSV must contain an "id" or "sku" column from Export CSV.', 'error');
+            return;
+          }
+
+          setIsUploading(true);
+          let totalMatched = 0;
+          let totalModified = 0;
+          let totalSkipped = 0;
+
+          // Send in chunks of up to 500 rows so ~400 products update in a single batch
+          const CHUNK_SIZE = 500;
+          for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+            const chunk = rows.slice(i, i + CHUNK_SIZE);
+            const res = await bulkUpdateProducts(chunk);
+            totalMatched += res.matchedCount || 0;
+            totalModified += res.modifiedCount || 0;
+            totalSkipped += res.skippedCount || 0;
+          }
+
+          await loadStoreFromAPI();
+          showToast(
+            `Bulk Update complete: ${totalModified} updated (${totalMatched} matched${totalSkipped ? `, ${totalSkipped} skipped` : ''})`,
+            'success'
+          );
+        } catch (err) {
+          showToast(err.message || 'Failed to bulk update products.', 'error');
+        } finally {
+          setIsUploading(false);
+          e.target.value = null;
+        }
+      },
+      error: () => showToast('Error parsing CSV file', 'error'),
+    });
+  };
+
+  const toggleSelectAllVisible = () => {
+    const visibleIds = filtered.map(p => String(p.id));
+    const allSelected = visibleIds.length > 0 && visibleIds.every(id => selectedIds.includes(id));
+    if (allSelected) {
+      setSelectedIds(prev => prev.filter(id => !visibleIds.includes(id)));
+    } else {
+      setSelectedIds(prev => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  };
+
+  const toggleSelectOne = (id) => {
+    const key = String(id);
+    setSelectedIds(prev => (prev.includes(key) ? prev.filter(x => x !== key) : [...prev, key]));
+  };
+
+  const handleApplyBulkSelection = async () => {
+    if (selectedIds.length === 0) return;
+    const cleanHsn = bulkHsn.trim().toUpperCase();
+    const hasHsn = cleanHsn !== '';
+    const hasGst = bulkGst !== '';
+
+    if (!hasHsn && !hasGst) {
+      showToast('Enter an HSN code or GST % to apply.', 'error');
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const updates = selectedIds.map(id => ({
+        id,
+        ...(hasHsn ? { hsnCode: cleanHsn } : {}),
+        ...(hasGst ? { gstRate: Number(bulkGst) } : {}),
+      }));
+      const res = await bulkUpdateProducts(updates);
+      await loadStoreFromAPI();
+      setSelectedIds([]);
+      setBulkHsn('');
+      setBulkGst('');
+      showToast(`Updated ${res.modifiedCount || selectedIds.length} selected products!`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Bulk update failed', 'error');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   const catOptions = categoryTree.map(c => c.name);
@@ -331,6 +460,36 @@ export default function AdminProducts() {
                   <div className="admin-form-group">
                     <label className="admin-form-label">Stock Quantity</label>
                     <input className="admin-form-input" type="number" value={form.stock} onChange={e => setForm({ ...form, stock: e.target.value })} placeholder="0" />
+                  </div>
+                </div>
+                <div className="admin-form-row">
+                  <div className="admin-form-group">
+                    <label className="admin-form-label">HSN / ACS Code</label>
+                    <input
+                      className="admin-form-input"
+                      value={form.hsnCode}
+                      onChange={e => setForm({ ...form, hsnCode: e.target.value.toUpperCase() })}
+                      placeholder="e.g. 30064000 or 90184900"
+                    />
+                    <div className="admin-form-hint">Printed on GST Tax Invoice</div>
+                  </div>
+                  <div className="admin-form-group">
+                    <label className="admin-form-label">GST Rate (%)</label>
+                    <select
+                      className="admin-form-select"
+                      value={form.gstRate}
+                      onChange={e => setForm({ ...form, gstRate: e.target.value })}
+                    >
+                      <option value="0">0% (Exempt)</option>
+                      <option value="5">5% (2.5% CGST + 2.5% SGST / 5% IGST)</option>
+                      <option value="12">12% (6% CGST + 6% SGST / 12% IGST)</option>
+                      <option value="18">18% (9% CGST + 9% SGST / 18% IGST)</option>
+                      <option value="28">28% (14% CGST + 14% SGST / 28% IGST)</option>
+                      {!['0', '5', '12', '18', '28'].includes(String(form.gstRate)) && (
+                        <option value={form.gstRate}>{form.gstRate}% (Custom)</option>
+                      )}
+                    </select>
+                    <div className="admin-form-hint">Applied as CGST+SGST or IGST at billing</div>
                   </div>
                 </div>
               </div>
@@ -518,11 +677,38 @@ export default function AdminProducts() {
           <h1>Products</h1>
           <p>Manage your product catalog</p>
         </div>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <button
+            className="admin-btn admin-btn--secondary"
+            onClick={handleExportCatalogCsv}
+            disabled={isUploading}
+            title="Export existing products CSV to fill HSN & GST in Excel/Sheets"
+          >
+            <span className="material-symbols-outlined">table_view</span> Export CSV
+          </button>
+
+          <input
+            type="file"
+            accept=".csv"
+            id="csvBulkUpdate"
+            style={{ display: 'none' }}
+            onChange={handleBulkUpdateCsv}
+            disabled={isUploading}
+          />
+          <label
+            htmlFor="csvBulkUpdate"
+            className="admin-btn admin-btn--secondary"
+            style={{ margin: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, borderColor: 'var(--admin-accent)', color: 'var(--admin-accent)' }}
+            title="Upload edited CSV (with id/sku, hsnCode, gstRate) to bulk-update existing products"
+          >
+            <span className="material-symbols-outlined">sync_alt</span>
+            {isUploading ? 'Updating...' : 'Bulk Update CSV'}
+          </label>
+
           <button 
             className="admin-btn admin-btn--secondary" 
             onClick={downloadTemplate}
-            title="Download CSV Template"
+            title="Download CSV Template for new products"
           >
             <span className="material-symbols-outlined">download</span> Template
           </button>
@@ -535,9 +721,9 @@ export default function AdminProducts() {
             onChange={handleBulkUpload} 
             disabled={isUploading}
           />
-          <label htmlFor="csvUpload" className="admin-btn admin-btn--secondary" style={{ margin: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <label htmlFor="csvUpload" className="admin-btn admin-btn--secondary" style={{ margin: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
             <span className="material-symbols-outlined">upload_file</span> 
-            {isUploading ? 'Uploading...' : 'Bulk Upload'}
+            {isUploading ? 'Uploading...' : 'Bulk Create CSV'}
           </label>
 
           <button className="admin-btn admin-btn--primary" onClick={openAdd}>
@@ -545,6 +731,43 @@ export default function AdminProducts() {
           </button>
         </div>
       </div>
+
+      {selectedIds.length > 0 && (
+        <div className="admin-form-card" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, padding: '12px 18px', borderColor: 'var(--admin-accent)', background: '#f8fafc' }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
+            {selectedIds.length} product{selectedIds.length > 1 ? 's' : ''} selected
+          </div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <input
+              type="text"
+              className="admin-form-input"
+              style={{ width: 170, height: 36, fontSize: 13 }}
+              placeholder="HSN Code (optional)"
+              value={bulkHsn}
+              onChange={e => setBulkHsn(e.target.value.toUpperCase())}
+            />
+            <select
+              className="admin-form-select"
+              style={{ width: 145, height: 36, fontSize: 13 }}
+              value={bulkGst}
+              onChange={e => setBulkGst(e.target.value)}
+            >
+              <option value="">Keep GST %</option>
+              <option value="0">0% GST</option>
+              <option value="5">5% GST</option>
+              <option value="12">12% GST</option>
+              <option value="18">18% GST</option>
+              <option value="28">28% GST</option>
+            </select>
+            <button type="button" className="admin-btn admin-btn--primary admin-btn--sm" onClick={handleApplyBulkSelection} disabled={isUploading}>
+              Apply to Selected
+            </button>
+            <button type="button" className="admin-btn admin-btn--secondary admin-btn--sm" onClick={() => setSelectedIds([])}>
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="admin-table-wrap">
         <div className="admin-table-toolbar">
@@ -564,8 +787,17 @@ export default function AdminProducts() {
           <table className="admin-table">
             <thead>
               <tr>
+                <th style={{ width: 36 }}>
+                  <input
+                    type="checkbox"
+                    checked={filtered.length > 0 && filtered.every(p => selectedIds.includes(String(p.id)))}
+                    onChange={toggleSelectAllVisible}
+                    title="Select all visible products"
+                  />
+                </th>
                 <th>Product</th>
                 <th>Category</th>
+                <th>HSN / GST</th>
                 <th>Price</th>
                 <th>Vendor</th>
                 <th>Stock</th>
@@ -575,7 +807,7 @@ export default function AdminProducts() {
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={6}>
+                <tr><td colSpan={9}>
                   <div className="admin-empty-state">
                     <span className="material-symbols-outlined">search_off</span>
                     <h3>No products found</h3>
@@ -585,15 +817,28 @@ export default function AdminProducts() {
               ) : filtered.map(p => (
                 <tr key={p.id}>
                   <td>
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(String(p.id))}
+                      onChange={() => toggleSelectOne(p.id)}
+                    />
+                  </td>
+                  <td>
                     <div className="admin-product-cell">
                       <img src={p.image} alt={p.name} className="admin-product-thumb" />
                       <div>
                         <div className="admin-product-cell__name">{p.name}</div>
-                        <div className="admin-product-cell__sku">SKU-{p.id}</div>
+                        <div className="admin-product-cell__sku">{p.sku || `SKU-${p.id}`}</div>
                       </div>
                     </div>
                   </td>
                   <td>{p.category}</td>
+                  <td>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: '#0f172a' }}>{p.hsnCode || '—'}</div>
+                    <div style={{ fontSize: 11, color: p.gstRate > 0 ? '#15803d' : '#94a3b8' }}>
+                      {p.gstRate > 0 ? `${p.gstRate}% GST` : '0% GST'}
+                    </div>
+                  </td>
                   <td style={{ fontWeight: 600 }}>{formatINR(p.price)}</td>
                   <td>
                     {p.vendor ? (
@@ -606,7 +851,7 @@ export default function AdminProducts() {
                       </span>
                     )}
                   </td>
-                  <td>50</td>
+                  <td>{p.stock ?? 50}</td>
                   <td>
                     <span className={`admin-badge ${p.inStock ? 'admin-badge--active' : 'admin-badge--danger'}`}>
                       {p.inStock ? 'Active' : 'Out of Stock'}

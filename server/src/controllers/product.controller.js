@@ -1,6 +1,14 @@
 
+import mongoose from 'mongoose';
 import Product from '../models/Product.js';
 import { uploadToCloudinary, deleteFromCloudinary } from '../config/cloudinary.js';
+
+const parseGstRate = (val, fallback = 0) => {
+  if (val === undefined || val === null || val === '') return fallback;
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < 0 || n > 28) return fallback;
+  return Math.round(n * 100) / 100;
+};
 
 // Pagination helper
 const getPagination = (query) => {
@@ -116,6 +124,8 @@ export const createProduct = async (req, res, next) => {
       description,
       material,
       sku,
+      hsnCode,
+      gstRate,
       stock,
       badge,
       isVisible,
@@ -131,6 +141,8 @@ export const createProduct = async (req, res, next) => {
       price: Number(price),
       description,
       material,
+      hsnCode: hsnCode !== undefined ? String(hsnCode).trim().toUpperCase() : '',
+      gstRate: parseGstRate(gstRate, 0),
       stock: stock ? Number(stock) : 50,
       badge: badge || '',
       isVisible: isVisible !== false,
@@ -175,6 +187,8 @@ export const updateProduct = async (req, res, next) => {
       description,
       material,
       sku,
+      hsnCode,
+      gstRate,
       stock,
       badge,
       inStock,
@@ -212,6 +226,8 @@ export const updateProduct = async (req, res, next) => {
     if (description !== undefined) product.description = description;
     if (material !== undefined) product.material = material;
     if (sku !== undefined) product.sku = sku;
+    if (hsnCode !== undefined) product.hsnCode = String(hsnCode).trim().toUpperCase();
+    if (gstRate !== undefined) product.gstRate = parseGstRate(gstRate, 0);
     if (stock !== undefined) product.stock = Number(stock);
     if (badge !== undefined) product.badge = badge;
     if (inStock !== undefined) product.inStock = inStock;
@@ -392,6 +408,8 @@ export const bulkCreateProducts = async (req, res, next) => {
       description: p.description || '',
       material: p.material || '',
       sku: p.sku || `SKU-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
+      hsnCode: p.hsnCode ? String(p.hsnCode).trim().toUpperCase() : '',
+      gstRate: parseGstRate(p.gstRate, 0),
       stock: Number(p.stock) || 50,
       isVisible: p.isVisible !== false,
       inStock: (Number(p.stock) || 50) > 0,
@@ -404,6 +422,122 @@ export const bulkCreateProducts = async (req, res, next) => {
     res.status(201).json({
       success: true,
       count: created.length,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * PUT /api/products/bulk-update — Bulk update existing products (e.g., HSN code & GST %) by _id or sku
+ */
+export const bulkUpdateProducts = async (req, res, next) => {
+  try {
+    const { products } = req.body;
+
+    if (!products || !Array.isArray(products) || products.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'No products provided for update.',
+      });
+    }
+
+    const bulkOps = [];
+    const errors = [];
+
+    products.forEach((row, index) => {
+      if (!row || typeof row !== 'object') return;
+
+      const rawId = String(row.id || row._id || '').trim();
+      const rawSku = String(row.sku || '').trim();
+
+      let filter = null;
+      if (rawId && mongoose.Types.ObjectId.isValid(rawId)) {
+        filter = { _id: rawId };
+      } else if (rawSku) {
+        filter = { sku: rawSku };
+      }
+
+      if (!filter) {
+        errors.push({ row: index + 1, reason: 'Missing valid id or sku' });
+        return;
+      }
+
+      if (req.user && req.user.role === 'vendor') {
+        filter.vendorId = req.user._id;
+      }
+
+      const $set = {};
+
+      if (row.hsnCode !== undefined || row.hsn !== undefined || row['HSN / ACS'] !== undefined || row.hsn_code !== undefined) {
+        const val = row.hsnCode ?? row.hsn ?? row['HSN / ACS'] ?? row.hsn_code;
+        if (val !== undefined && val !== null) {
+          $set.hsnCode = String(val).trim().toUpperCase();
+        }
+      }
+
+      const rawGst = row.gstRate ?? row.gst ?? row['GST %'] ?? row.gst_rate;
+      if (rawGst !== undefined && rawGst !== null && String(rawGst).trim() !== '') {
+        const parsedGst = Number(String(rawGst).replace('%', '').trim());
+        if (!Number.isFinite(parsedGst) || parsedGst < 0 || parsedGst > 28) {
+          errors.push({ row: index + 1, id: rawId || rawSku, reason: `Invalid GST rate "${rawGst}" (must be 0-28)` });
+          return;
+        }
+        $set.gstRate = Math.round(parsedGst * 100) / 100;
+      }
+
+      if (row.name !== undefined && String(row.name).trim() !== '') $set.name = String(row.name).trim();
+      if (row.category !== undefined && String(row.category).trim() !== '') $set.category = String(row.category).trim();
+      if (row.subcategory !== undefined) $set.subcategory = String(row.subcategory).trim();
+      if (row.material !== undefined) $set.material = String(row.material).trim();
+      if (row.badge !== undefined) $set.badge = String(row.badge).trim();
+
+      if (row.price !== undefined && String(row.price).trim() !== '' && Number.isFinite(Number(row.price)) && Number(row.price) >= 0) {
+        $set.price = Number(row.price);
+      }
+      if (row.discountPrice !== undefined) {
+        if (String(row.discountPrice).trim() === '') {
+          $set.discountPrice = undefined;
+        } else if (Number.isFinite(Number(row.discountPrice)) && Number(row.discountPrice) >= 0) {
+          $set.discountPrice = Number(row.discountPrice);
+        }
+      }
+      if (row.stock !== undefined && String(row.stock).trim() !== '' && Number.isFinite(Number(row.stock)) && Number(row.stock) >= 0) {
+        const nextStock = Number(row.stock);
+        $set.stock = nextStock;
+        $set.inStock = nextStock > 0;
+      }
+
+      if (Object.keys($set).length === 0) {
+        errors.push({ row: index + 1, id: rawId || rawSku, reason: 'No updatable fields in row' });
+        return;
+      }
+
+      bulkOps.push({
+        updateOne: {
+          filter,
+          update: { $set },
+        },
+      });
+    });
+
+    if (bulkOps.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: errors[0]?.reason || 'No valid product updates found.',
+        errors: errors.slice(0, 20),
+      });
+    }
+
+    const result = await Product.bulkWrite(bulkOps, { ordered: false });
+
+    res.json({
+      success: true,
+      processed: bulkOps.length,
+      matchedCount: result.matchedCount || 0,
+      modifiedCount: result.modifiedCount || 0,
+      skippedCount: errors.length,
+      errors: errors.slice(0, 20),
     });
   } catch (error) {
     next(error);

@@ -97,7 +97,7 @@ const store = {
     contactEmail: 'support@snapdent.com',
     contactPhone: '+91 98765 43210',
     logoUrl: '/logo.png',
-    address: 'Mumbai, Maharashtra',
+    address: 'Khush-Dent Dental System, Shop No-1, 2 & 4, Godavari Chambers, Near Kannamwar Bridge, Takle Nagar, Opp. Panchvati Dental College, Mumbai Agra Road, Nashik - 422001, Maharashtra, India',
     currency: 'INR',
     taxRate: 18,
     lowStockThreshold: 10,
@@ -335,6 +335,8 @@ export const loadStoreFromAPI = async () => {
         inStock: p.inStock,
         stock: p.stock,
         sku: p.sku,
+        hsnCode: p.hsnCode || '',
+        gstRate: Number(p.gstRate) || 0,
         isFeatured: p.isFeatured,
         vendor: p.vendorId
           ? {

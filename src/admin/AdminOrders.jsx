@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getAllOrders, updateOrderStatus as updateOrderStatusApi } from '../api/orders';
+import { getBlob } from '../api/client';
 import { formatINR } from '../utils/format';
 
 const STATUS_OPTIONS = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
@@ -26,9 +27,19 @@ export default function AdminOrders() {
         customer: o.user?.name || o.shippingAddress?.firstName + ' ' + o.shippingAddress?.lastName,
         email: o.user?.email || 'N/A',
         items: o.items,
+        subtotal: o.subtotal,
+        discount: o.discount || 0,
+        shipping: o.shipping || 0,
+        cgstTotal: o.cgstTotal || 0,
+        sgstTotal: o.sgstTotal || 0,
+        igstTotal: o.igstTotal || 0,
+        tax: o.tax || 0,
         total: o.total,
         status: o.status,
         date: new Date(o.createdAt).toLocaleDateString(),
+        companyName: o.shippingAddress?.companyName || '',
+        buyerGstin: o.shippingAddress?.gstin || '',
+        placeOfSupply: o.placeOfSupply || o.shippingAddress?.state || '',
         address: o.shippingAddress ? `${o.shippingAddress.city}, ${o.shippingAddress.state}` : 'N/A'
       }));
       setOrders(mappedOrders);
@@ -90,9 +101,30 @@ export default function AdminOrders() {
             <h1>Order {viewOrder.id}</h1>
             <p>Placed on {viewOrder.date} by {viewOrder.customer}</p>
           </div>
-          <button className="admin-btn admin-btn--secondary" onClick={() => setViewOrder(null)}>
-            <span className="material-symbols-outlined">arrow_back</span> Back to Orders
-          </button>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button
+              className="admin-btn admin-btn--secondary"
+              onClick={() => {
+                getBlob(`/orders/${viewOrder._id}/invoice`)
+                  .then((blob) => {
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `Invoice-${viewOrder.id}.pdf`;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    window.URL.revokeObjectURL(url);
+                  })
+                  .catch(() => showToast('Failed to download invoice', 'error'));
+              }}
+            >
+              <span className="material-symbols-outlined">download</span> Tax Invoice PDF
+            </button>
+            <button className="admin-btn admin-btn--secondary" onClick={() => setViewOrder(null)}>
+              <span className="material-symbols-outlined">arrow_back</span> Back to Orders
+            </button>
+          </div>
         </div>
 
         <div className="admin-grid-layout" style={{ alignItems: 'start' }}>
@@ -117,6 +149,11 @@ export default function AdminOrders() {
                             {item.image ? <img src={item.image} alt={item.name} className="admin-product-thumb" /> : <div className="admin-product-thumb" style={{ background: '#eee' }} />}
                             <div>
                               <div className="admin-product-cell__name">{item.name}</div>
+                              {(item.hsnCode || item.gstRate > 0) && (
+                                <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 2 }}>
+                                  {item.hsnCode ? `HSN: ${item.hsnCode}` : ''}{item.hsnCode && item.gstRate > 0 ? ' • ' : ''}{item.gstRate > 0 ? `GST: ${item.gstRate}%` : ''}
+                                </div>
+                              )}
                               {item.variant && <div style={{ fontSize: 12, color: 'var(--primary)', marginTop: 2, fontWeight: 600 }}>Option: {item.variant}</div>}
                               {item.note && (
                                 <div style={{
@@ -138,8 +175,16 @@ export default function AdminOrders() {
                   </tbody>
                 </table>
               </div>
-              <div style={{ textAlign: 'right', padding: '16px 24px 0', fontSize: 18, fontWeight: 700, borderTop: '1px solid var(--admin-border-light)', marginTop: '16px' }}>
-                Total: {formatINR(viewOrder.total)}
+              <div style={{ padding: '16px 24px 0', borderTop: '1px solid var(--admin-border-light)', marginTop: '16px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, fontSize: 14 }}>
+                <div>Subtotal: <strong>{formatINR(viewOrder.subtotal ?? viewOrder.total)}</strong></div>
+                {viewOrder.discount > 0 && <div style={{ color: 'var(--primary)' }}>Discount: <strong>-{formatINR(viewOrder.discount)}</strong></div>}
+                {viewOrder.cgstTotal > 0 && <div>CGST: <strong>{formatINR(viewOrder.cgstTotal)}</strong></div>}
+                {viewOrder.sgstTotal > 0 && <div>SGST: <strong>{formatINR(viewOrder.sgstTotal)}</strong></div>}
+                {viewOrder.igstTotal > 0 && <div>IGST: <strong>{formatINR(viewOrder.igstTotal)}</strong></div>}
+                {viewOrder.shipping > 0 && <div>Shipping: <strong>{formatINR(viewOrder.shipping)}</strong></div>}
+                <div style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>
+                  Total: {formatINR(viewOrder.total)}
+                </div>
               </div>
             </div>
           </div>
@@ -164,6 +209,8 @@ export default function AdminOrders() {
               <h3>Customer</h3>
               <div style={{ fontSize: 14 }}>
                 <p style={{ fontWeight: 600, margin: '0 0 4px' }}>{viewOrder.customer}</p>
+                {viewOrder.companyName && <p style={{ color: '#0f172a', margin: '0 0 4px', fontSize: 13 }}>{viewOrder.companyName}</p>}
+                {viewOrder.buyerGstin && <p style={{ color: '#475569', margin: '0 0 4px', fontSize: 12.5 }}>GSTIN: {viewOrder.buyerGstin}</p>}
                 <p style={{ color: '#64748b', margin: '0 0 4px' }}>{viewOrder.email}</p>
                 <p style={{ color: '#64748b', margin: 0 }}>{viewOrder.address}</p>
               </div>
