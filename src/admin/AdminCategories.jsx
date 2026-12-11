@@ -24,8 +24,12 @@ const PRESET_COLORS = [
 export default function AdminCategories() {
   const store = useStore();
   const categories = store.categories || [];
+  const products = store.products || [];
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
+  const [viewMode, setViewMode] = useState('table');
+  const [expandedDescIds, setExpandedDescIds] = useState({});
+  const [expandedSubIds, setExpandedSubIds] = useState({});
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -153,6 +157,17 @@ export default function AdminCategories() {
     (c.description && c.description.toLowerCase().includes(search.toLowerCase())) ||
     (c.items && c.items.some(i => i.toLowerCase().includes(search.toLowerCase())))
   );
+
+  const totalSubcategories = categories.reduce((acc, c) => acc + (c.items?.length || 0), 0);
+
+  const getProductCount = (catName) =>
+    products.filter(p => (p.category || '').toLowerCase() === (catName || '').toLowerCase()).length;
+
+  const toggleDesc = (id) =>
+    setExpandedDescIds(prev => ({ ...prev, [id]: !prev[id] }));
+
+  const toggleSubs = (id) =>
+    setExpandedSubIds(prev => ({ ...prev, [id]: !prev[id] }));
 
   // Full-page edit/create view styled consistently with the admin design system
   if (showForm) {
@@ -459,135 +474,247 @@ export default function AdminCategories() {
         </div>
       </div>
 
+      <div className="admin-cat-stats">
+        <div className="admin-cat-stat">
+          <div className="admin-cat-stat__icon" style={{ background: 'var(--admin-accent-light)', color: 'var(--admin-accent)' }}>
+            <span className="material-symbols-outlined">category</span>
+          </div>
+          <div>
+            <div className="admin-cat-stat__value">{categories.length}</div>
+            <div className="admin-cat-stat__label">Active Categories</div>
+          </div>
+        </div>
+        <div className="admin-cat-stat">
+          <div className="admin-cat-stat__icon" style={{ background: 'var(--admin-blue-light)', color: 'var(--admin-blue)' }}>
+            <span className="material-symbols-outlined">account_tree</span>
+          </div>
+          <div>
+            <div className="admin-cat-stat__value">{totalSubcategories}</div>
+            <div className="admin-cat-stat__label">Total Subcategories</div>
+          </div>
+        </div>
+        <div className="admin-cat-stat">
+          <div className="admin-cat-stat__icon" style={{ background: 'var(--admin-success-light)', color: 'var(--admin-success)' }}>
+            <span className="material-symbols-outlined">inventory_2</span>
+          </div>
+          <div>
+            <div className="admin-cat-stat__value">{products.length}</div>
+            <div className="admin-cat-stat__label">Catalog Products Mapped</div>
+          </div>
+        </div>
+      </div>
+
       <div className="admin-table-wrap">
-        <div className="admin-table-toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3>All Categories ({categories.length})</h3>
-          <div style={{ position: 'relative', width: 280 }}>
+        <div className="admin-table-toolbar">
+          <div className="admin-table-search">
+            <span className="material-symbols-outlined">search</span>
             <input
               type="text"
-              className="admin-form-input"
               placeholder="Search categories & subcategories..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              style={{ height: 40, paddingLeft: 38 }}
             />
-            <span
-              className="material-symbols-outlined"
-              style={{ position: 'absolute', left: 12, top: 11, fontSize: 18, color: '#94a3b8' }}
-            >
-              search
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 13, color: 'var(--admin-text-secondary)', fontWeight: 500 }}>
+              Showing {filteredCategories.length} of {categories.length}
             </span>
+            <div className="admin-cat-view-switch">
+              <button
+                type="button"
+                className={`admin-cat-view-btn ${viewMode === 'table' ? 'admin-cat-view-btn--active' : ''}`}
+                onClick={() => setViewMode('table')}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>table_rows</span>
+                Table
+              </button>
+              <button
+                type="button"
+                className={`admin-cat-view-btn ${viewMode === 'grid' ? 'admin-cat-view-btn--active' : ''}`}
+                onClick={() => setViewMode('grid')}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>grid_view</span>
+                Cards
+              </button>
+            </div>
           </div>
         </div>
 
         {!store.loaded && categories.length === 0 ? (
-          <div style={{ padding: 48, textAlign: 'center', color: '#64748b' }}>
-            <span className="material-symbols-outlined" style={{ fontSize: 32, color: 'var(--admin-blue)', marginBottom: 8 }}>
-              sync
-            </span>
-            <p style={{ margin: 0, fontSize: 14 }}>Connecting to database...</p>
+          <div className="admin-empty-state">
+            <span className="material-symbols-outlined">sync</span>
+            <h3>Connecting to database...</h3>
+            <p>Fetching product categories and subcategories</p>
           </div>
         ) : filteredCategories.length === 0 ? (
-          <div style={{ padding: 48, textAlign: 'center', color: '#64748b' }}>
-            <span className="material-symbols-outlined" style={{ fontSize: 48, color: '#cbd5e1', marginBottom: 12 }}>
-              category
-            </span>
-            <p style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>No categories found.</p>
-            <p style={{ margin: '4px 0 16px 0', fontSize: 13 }}>Click below to create your first category.</p>
+          <div className="admin-empty-state">
+            <span className="material-symbols-outlined">category</span>
+            <h3>No categories found</h3>
+            <p>{search ? 'Try clearing your search filter.' : 'Click below to create your first category.'}</p>
             <button className="admin-btn admin-btn--primary" onClick={openAdd}>
               <span className="material-symbols-outlined">add</span> Create Category
             </button>
           </div>
-        ) : (
-          <div className="admin-table-container">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th style={{ width: 60 }}>Icon</th>
-                  <th>Category Name</th>
-                  <th>Description</th>
-                  <th>Subcategories ({filteredCategories.reduce((acc, c) => acc + (c.items?.length || 0), 0)})</th>
-                  <th style={{ textAlign: 'right', width: 140 }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredCategories.map((cat) => (
-                  <tr key={cat.id || cat._id}>
-                    <td>
-                      <div style={{
-                        width: 38,
-                        height: 38,
-                        borderRadius: 8,
-                        background: cat.color || '#1A3673',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'white'
-                      }}>
+        ) : viewMode === 'grid' ? (
+          <div className="admin-cat-grid">
+            {filteredCategories.map((cat) => {
+              const cid = cat.id || cat._id;
+              const isDescOpen = !!expandedDescIds[cid];
+              const isSubsOpen = !!expandedSubIds[cid];
+              const subs = cat.items || [];
+              const visibleSubs = isSubsOpen ? subs : subs.slice(0, 4);
+              const prodCount = getProductCount(cat.name);
+
+              return (
+                <div key={cid} className="admin-cat-card">
+                  <div className="admin-cat-card__top">
+                    <div className="admin-cat-cell" style={{ minWidth: 0 }}>
+                      <div className="admin-cat-badge" style={{ background: cat.color || '#1A3673' }}>
                         <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
                           {cat.icon || 'category'}
                         </span>
                       </div>
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--admin-text)' }}>
-                        {cat.name}
+                      <div style={{ minWidth: 0 }}>
+                        <div className="admin-cat-title">{cat.name}</div>
+                        <div className="admin-cat-meta">
+                          <span className="admin-cat-slug">{cat.slug || cat.name.toLowerCase().replace(/\s+/g, '-')}</span>
+                          <span className="admin-cat-count">{prodCount} items</span>
+                        </div>
                       </div>
-                      <div style={{ fontSize: 11, color: 'var(--admin-text-muted)', fontFamily: 'monospace' }}>
-                        {cat.slug || cat.name.toLowerCase().replace(/\s+/g, '-')}
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                      <button className="admin-btn admin-btn--icon" title="Edit Category" onClick={() => openEdit(cat)}>
+                        <span className="material-symbols-outlined">edit</span>
+                      </button>
+                      <button className="admin-btn admin-btn--icon-danger" title="Delete Category" onClick={() => setDeleteTarget(cat)}>
+                        <span className="material-symbols-outlined">delete</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className={`admin-cat-desc ${!isDescOpen ? 'admin-cat-desc--clamped' : ''}`}>
+                      {cat.description || 'No description added.'}
+                    </p>
+                    {cat.description && cat.description.length > 90 && (
+                      <button type="button" className="admin-cat-more-btn" onClick={() => toggleDesc(cid)}>
+                        {isDescOpen ? 'Show less' : 'Read full description'}
+                      </button>
+                    )}
+                  </div>
+
+                  <div>
+                    {subs.length > 0 ? (
+                      <div className="admin-cat-chips">
+                        {visibleSubs.map((sub, i) => (
+                          <span key={i} className="admin-cat-chip">{sub}</span>
+                        ))}
+                        {subs.length > 4 && (
+                          <button type="button" className="admin-cat-chip admin-cat-chip--toggle" onClick={() => toggleSubs(cid)}>
+                            {isSubsOpen ? 'Show less' : `+${subs.length - 4} more`}
+                          </button>
+                        )}
                       </div>
-                    </td>
-                    <td style={{ color: 'var(--admin-text-secondary)', fontSize: 13, maxWidth: 280 }}>
-                      {cat.description || '—'}
-                    </td>
-                    <td>
-                      {cat.items && cat.items.length > 0 ? (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxWidth: 360 }}>
-                          {cat.items.slice(0, 4).map((sub, i) => (
-                            <span
-                              key={i}
-                              style={{
-                                fontSize: 11,
-                                padding: '2px 8px',
-                                background: 'var(--surface-container-low)',
-                                borderRadius: 12,
-                                color: 'var(--admin-text)',
-                                fontWeight: 500
-                              }}
-                            >
-                              {sub}
+                    ) : (
+                      <span style={{ color: 'var(--admin-text-muted)', fontSize: 12 }}>No subcategories</span>
+                    )}
+                  </div>
+
+                  <div className="admin-cat-card__footer">
+                    <span>{subs.length} subcategor{subs.length === 1 ? 'y' : 'ies'}</span>
+                    <span>{prodCount} linked product{prodCount === 1 ? '' : 's'}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="admin-table-container">
+            <table className="admin-table admin-cat-table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Description</th>
+                  <th>Subcategories ({filteredCategories.reduce((acc, c) => acc + (c.items?.length || 0), 0)})</th>
+                  <th style={{ textAlign: 'right', width: 120 }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredCategories.map((cat) => {
+                  const cid = cat.id || cat._id;
+                  const isDescOpen = !!expandedDescIds[cid];
+                  const isSubsOpen = !!expandedSubIds[cid];
+                  const subs = cat.items || [];
+                  const visibleSubs = isSubsOpen ? subs : subs.slice(0, 3);
+                  const prodCount = getProductCount(cat.name);
+
+                  return (
+                    <tr key={cid}>
+                      <td>
+                        <div className="admin-cat-cell">
+                          <div className="admin-cat-badge" style={{ background: cat.color || '#1A3673' }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
+                              {cat.icon || 'category'}
                             </span>
-                          ))}
-                          {cat.items.length > 4 && (
-                            <span style={{ fontSize: 11, padding: '2px 6px', color: 'var(--admin-text-muted)' }}>
-                              +{cat.items.length - 4} more
-                            </span>
+                          </div>
+                          <div>
+                            <div className="admin-cat-title">{cat.name}</div>
+                            <div className="admin-cat-meta">
+                              <span className="admin-cat-slug">{cat.slug || cat.name.toLowerCase().replace(/\s+/g, '-')}</span>
+                              <span className="admin-cat-count">{prodCount} products</span>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="admin-cat-desc-wrap">
+                          <p className={`admin-cat-desc ${!isDescOpen ? 'admin-cat-desc--clamped' : ''}`}>
+                            {cat.description || '—'}
+                          </p>
+                          {cat.description && cat.description.length > 90 && (
+                            <button type="button" className="admin-cat-more-btn" onClick={() => toggleDesc(cid)}>
+                              {isDescOpen ? 'Show less' : 'Read more'}
+                            </button>
                           )}
                         </div>
-                      ) : (
-                        <span style={{ color: 'var(--admin-text-muted)', fontSize: 12 }}>None</span>
-                      )}
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-                        <button
-                          className="admin-btn admin-btn--icon"
-                          title="Edit Category"
-                          onClick={() => openEdit(cat)}
-                        >
-                          <span className="material-symbols-outlined">edit</span>
-                        </button>
-                        <button
-                          className="admin-btn admin-btn--icon-danger"
-                          title="Delete Category"
-                          onClick={() => setDeleteTarget(cat)}
-                        >
-                          <span className="material-symbols-outlined">delete</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td>
+                        {subs.length > 0 ? (
+                          <div className="admin-cat-chips">
+                            {visibleSubs.map((sub, i) => (
+                              <span key={i} className="admin-cat-chip">{sub}</span>
+                            ))}
+                            {subs.length > 3 && (
+                              <button type="button" className="admin-cat-chip admin-cat-chip--toggle" onClick={() => toggleSubs(cid)}>
+                                {isSubsOpen ? 'Show less' : `+${subs.length - 3} more`}
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <span style={{ color: 'var(--admin-text-muted)', fontSize: 12 }}>None</span>
+                        )}
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+                          <button
+                            className="admin-btn admin-btn--icon"
+                            title="Edit Category"
+                            onClick={() => openEdit(cat)}
+                          >
+                            <span className="material-symbols-outlined">edit</span>
+                          </button>
+                          <button
+                            className="admin-btn admin-btn--icon-danger"
+                            title="Delete Category"
+                            onClick={() => setDeleteTarget(cat)}
+                          >
+                            <span className="material-symbols-outlined">delete</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
