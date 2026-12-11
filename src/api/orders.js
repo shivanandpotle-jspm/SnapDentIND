@@ -1,6 +1,7 @@
 import { get, post, put, getBlob } from './client.js';
 
 export const createOrder = (data) => post('/orders', data);
+export const getPaymentConfig = () => get('/orders/payment-config');
 export const verifyPayment = (data) => post('/orders/verify-payment', data);
 export const getMyOrders = () => get('/orders/my-orders');
 export const getAllOrders = (params = '') => get(`/orders${params ? '?' + params : ''}`);

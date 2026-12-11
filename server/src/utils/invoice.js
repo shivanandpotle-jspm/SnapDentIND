@@ -176,11 +176,12 @@ export const generateInvoicePDF = async (order) => {
       const sgstTotal = Number(order.sgstTotal) || 0;
       const igstTotal = Number(order.igstTotal) || 0;
       const shipping = Number(order.shipping) || 0;
+      const gatewayFee = Number(order.gatewayFee) || 0;
       const grandTotal = Number(order.total) || 0;
 
       // Left: Total In Words
       doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#475569').text('Amount in Words (INR):', left, y);
-      doc.font('Helvetica').fontSize(8.5).fillColor('#1e293b').text(`Rupees ${amountInWordsINR(grandTotal)}`, left, y + 13, { width: 270 });
+      doc.font('Helvetica').fontSize(8.5).fillColor('#1e293b').text(`Rupees ${amountInWordsINR(grandTotal)}`, left, y + 13, { width: 255 });
 
       // Right: Totals (clean open layout like original invoice, strictly right-aligned to 555)
       let ty = y;
@@ -188,7 +189,7 @@ export const generateInvoicePDF = async (order) => {
         doc.font(bold ? 'Helvetica-Bold' : 'Helvetica')
            .fontSize(bold ? 12 : 9.5)
            .fillColor(accent ? '#E31E24' : '#1e293b');
-        doc.text(label, 330, ty, { width: 120, align: 'right' });
+        doc.text(label, 290, ty, { width: 160, align: 'right' });
         doc.text(`Rs ${fmt(value)}`, 455, ty, { width: 100, align: 'right' });
         ty += bold ? 20 : 16;
       };
@@ -199,6 +200,9 @@ export const generateInvoicePDF = async (order) => {
       drawSummaryRow('SGST:', sgstTotal);
       drawSummaryRow('IGST:', igstTotal);
       drawSummaryRow('Shipping:', shipping);
+      if (gatewayFee > 0) {
+        drawSummaryRow(`Payment Gateway Charges (${order.gatewayFeePercent || 2.36}%):`, gatewayFee);
+      }
       doc.moveTo(350, ty - 2).lineTo(right, ty - 2).strokeColor('#cbd5e1').lineWidth(0.8).stroke();
       ty += 4;
       drawSummaryRow('Total:', grandTotal, true, true);

@@ -34,6 +34,8 @@ export default function AdminOrders() {
         sgstTotal: o.sgstTotal || 0,
         igstTotal: o.igstTotal || 0,
         tax: o.tax || 0,
+        gatewayFee: o.gatewayFee || 0,
+        gatewayFeePercent: o.gatewayFeePercent || 0,
         total: o.total,
         status: o.status,
         date: new Date(o.createdAt).toLocaleDateString(),
@@ -182,6 +184,9 @@ export default function AdminOrders() {
                 {viewOrder.sgstTotal > 0 && <div>SGST: <strong>{formatINR(viewOrder.sgstTotal)}</strong></div>}
                 {viewOrder.igstTotal > 0 && <div>IGST: <strong>{formatINR(viewOrder.igstTotal)}</strong></div>}
                 {viewOrder.shipping > 0 && <div>Shipping: <strong>{formatINR(viewOrder.shipping)}</strong></div>}
+                {viewOrder.gatewayFee > 0 && (
+                  <div>Payment Gateway Charges ({viewOrder.gatewayFeePercent || 2.36}%): <strong>{formatINR(viewOrder.gatewayFee)}</strong></div>
+                )}
                 <div style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>
                   Total: {formatINR(viewOrder.total)}
                 </div>

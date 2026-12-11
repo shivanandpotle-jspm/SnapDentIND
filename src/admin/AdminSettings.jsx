@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore, updateStore } from '../store';
 import { useAuth } from '../context/AuthContext';
-import { getSuperAdminStatus } from '../api/admin';
+import { getSuperAdminStatus, getSettings, updateSettings } from '../api/admin';
 import AdminManagementTab from './AdminManagementTab';
 
 const TABS = [
@@ -57,6 +57,8 @@ export default function AdminSettings() {
     razorpayEnabled: true,
     codEnabled: true,
     razorpayLabel: 'Card / UPI / Net Banking (Razorpay)',
+    customerPaysGatewayFee: true,
+    gatewayFeePercent: 2.36,
     freeShippingThreshold: 500,
     flatShippingFee: 50,
     deliveryWindow: '3-5 Business Days',
@@ -72,14 +74,33 @@ export default function AdminSettings() {
     setSettings(prev => ({ ...prev, ...store.settings }));
   }, [store.settings]);
 
-  const handleSave = () => {
+  useEffect(() => {
+    if (isSuperAdmin || hasPermission('settings:manage') || hasPermission('payment:manage')) {
+      getSettings()
+        .then((res) => {
+          if (res?.settings) {
+            setSettings((prev) => ({ ...prev, ...res.settings }));
+            updateStore('settings', res.settings);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [isSuperAdmin, hasPermission]);
+
+  const handleSave = async () => {
+    if (isSaving) return;
     setIsSaving(true);
-    setTimeout(() => {
-      updateStore('settings', settings);
+    try {
+      const res = await updateSettings(settings);
+      const next = res?.settings || settings;
+      setSettings((prev) => ({ ...prev, ...next }));
+      updateStore('settings', next);
+      showToast('Settings saved successfully!', 'success');
+    } catch (err) {
+      showToast(err.message || 'Failed to save settings', 'error');
+    } finally {
       setIsSaving(false);
-      setToast({ msg: 'Settings saved successfully!', type: 'success' });
-      setTimeout(() => setToast(null), 3000);
-    }, 300);
+    }
   };
 
   return (
@@ -230,6 +251,34 @@ export default function AdminSettings() {
                 onChange={e => setSettings({ ...settings, razorpayLabel: e.target.value })}
               />
             </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6, paddingBottom: 14, borderBottom: '1px solid var(--admin-border-light)' }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 15 }}>Customer Pays Payment Gateway Charges</div>
+                <div style={{ fontSize: 13, color: '#64748b' }}>Add Razorpay processing fee to customer total on online payments (Card, UPI, Net Banking); COD stays ₹0</div>
+              </div>
+              <button
+                type="button"
+                className={`admin-toggle ${settings.customerPaysGatewayFee !== false ? 'admin-toggle--on' : ''}`}
+                onClick={() => setSettings({ ...settings, customerPaysGatewayFee: !(settings.customerPaysGatewayFee !== false) })}
+              />
+            </div>
+
+            {settings.customerPaysGatewayFee !== false && (
+              <div className="admin-form-group">
+                <label className="admin-form-label">Payment Gateway Charge Rate (%)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  max={15}
+                  className="admin-form-input"
+                  value={settings.gatewayFeePercent ?? 2.36}
+                  onChange={e => setSettings({ ...settings, gatewayFeePercent: e.target.value === '' ? '' : Number(e.target.value) })}
+                />
+                <div className="admin-form-hint">Default 2.36% covers Razorpay 2% fee + 18% GST on the fee</div>
+              </div>
+            )}
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6 }}>
               <div>

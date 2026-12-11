@@ -318,6 +318,12 @@ export default function MyOrders() {
                   <div className="detail-summary-row"><span>IGST</span><span>{formatINR(viewOrder.igstTotal)}</span></div>
                 )}
                 <div className="detail-summary-row"><span>Shipping</span><span>{viewOrder.shipping === 0 ? 'Free' : formatINR(viewOrder.shipping)}</span></div>
+                {viewOrder.gatewayFee > 0 && (
+                  <div className="detail-summary-row">
+                    <span>Payment Gateway Charges ({viewOrder.gatewayFeePercent || 2.36}%)</span>
+                    <span>{formatINR(viewOrder.gatewayFee)}</span>
+                  </div>
+                )}
                 <div className="detail-summary-row total"><span>Total</span><span>{formatINR(viewOrder.total)}</span></div>
 
                 <div className="detail-payment">

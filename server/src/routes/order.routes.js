@@ -1,10 +1,20 @@
 import { Router } from 'express';
 import { protect, adminOnly } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/permissions.js';
-import { createOrder, getOrders, getMyOrders, getOrder, updateOrderStatus, verifyPayment, downloadInvoice } from '../controllers/order.controller.js';
+import {
+  createOrder,
+  getOrders,
+  getMyOrders,
+  getOrder,
+  updateOrderStatus,
+  verifyPayment,
+  downloadInvoice,
+  getPaymentConfig,
+} from '../controllers/order.controller.js';
 
 const router = Router();
 
+router.get('/payment-config', getPaymentConfig);
 router.post('/', protect, createOrder);
 router.post('/verify-payment', protect, verifyPayment);
 router.get('/', protect, adminOnly, requirePermission('order:view'), getOrders);

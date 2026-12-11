@@ -134,6 +134,21 @@ export const calculateOrderTax = ({
   };
 };
 
+export const calculateGatewayFee = ({
+  amountBeforeFee = 0,
+  paymentMethod = 'cod',
+  customerPaysGatewayFee = true,
+  gatewayFeePercent = 2.36,
+}) => {
+  const isOnline = Boolean(paymentMethod && paymentMethod !== 'cod');
+  const rate = Math.max(0, Number(gatewayFeePercent) || 0);
+  if (!isOnline || !customerPaysGatewayFee || rate <= 0 || amountBeforeFee <= 0) {
+    return { gatewayFeePercent: 0, gatewayFee: 0 };
+  }
+  const gatewayFee = round2((Number(amountBeforeFee) * rate) / 100);
+  return { gatewayFeePercent: round2(rate), gatewayFee };
+};
+
 const ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
 const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
 

@@ -3,6 +3,7 @@ import Product from '../models/Product.js';
 import Order from '../models/Order.js';
 import User from '../models/User.js';
 import Category from '../models/Category.js';
+import Settings from '../models/Settings.js';
 import {
   sendAdminPasswordResetEmail,
   sendAdminSetupConfirmationEmail,
@@ -312,26 +313,48 @@ export const getCustomers = async (req, res, next) => {
 /**
  * GET /api/admin/settings — Get store settings
  */
-export const getSettings = async (req, res) => {
-  // For now, return defaults. Could be stored in a Settings collection later.
-  res.json({
-    success: true,
-    settings: {
-      storeName: 'SnapDent India',
-      contactEmail: 'support@snapdent.com',
-      contactPhone: '+91 98765 43210',
-      address: 'Khush-Dent Dental System, Shop No-1, 2 & 4, Godavari Chambers, Near Kannamwar Bridge, Takle Nagar, Opp. Panchvati Dental College, Mumbai Agra Road, Nashik - 422001, Maharashtra, India',
-      gstin: '27AAAFJ2952L1Z7',
-      currency: 'INR',
-      taxRate: 18,
-    },
-  });
+export const getSettings = async (req, res, next) => {
+  try {
+    const settings = await Settings.getStoreSettings();
+    res.json({ success: true, settings });
+  } catch (error) {
+    next(error);
+  }
 };
 
 /**
  * PUT /api/admin/settings — Update store settings
  */
-export const updateSettings = async (req, res) => {
-  // Placeholder — would write to a Settings collection
-  res.json({ success: true, message: 'Settings updated.', settings: req.body });
+export const updateSettings = async (req, res, next) => {
+  try {
+    const allowedFields = [
+      'storeName', 'contactEmail', 'contactPhone', 'address', 'currency',
+      'lowStockThreshold', 'taxRate', 'gstin', 'razorpayEnabled', 'codEnabled',
+      'razorpayLabel', 'customerPaysGatewayFee', 'gatewayFeePercent',
+      'freeShippingThreshold', 'flatShippingFee', 'deliveryWindow', 'dispatchCutoff',
+      'orderEmailAlerts', 'adminOrderAlerts', 'lowStockAlerts', 'vendorAlertEmails',
+    ];
+    const updates = {};
+    for (const key of allowedFields) {
+      if (req.body && req.body[key] !== undefined) {
+        updates[key] = req.body[key];
+      }
+    }
+    if (updates.gatewayFeePercent !== undefined) {
+      const fee = Number(updates.gatewayFeePercent);
+      if (!Number.isFinite(fee) || fee < 0 || fee > 15) {
+        return res.status(400).json({ success: false, error: 'Gateway charge % must be between 0 and 15.' });
+      }
+      updates.gatewayFeePercent = Math.round(fee * 100) / 100;
+    }
+
+    const saved = await Settings.findOneAndUpdate(
+      { key: 'default' },
+      { $set: updates, $setOnInsert: { key: 'default' } },
+      { new: true, upsert: true, lean: true }
+    );
+    res.json({ success: true, message: 'Settings updated.', settings: saved });
+  } catch (error) {
+    next(error);
+  }
 };

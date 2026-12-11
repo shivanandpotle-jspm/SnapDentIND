@@ -54,7 +54,15 @@ router.put(
   '/settings',
   requireAnyPermission('settings:manage', 'payment:manage'),
   (req, res, next) => {
-    const paymentKeys = ['razorpayEnabled', 'codEnabled', 'razorpayLabel', 'taxRate', 'gstin'];
+    const paymentKeys = [
+      'razorpayEnabled',
+      'codEnabled',
+      'razorpayLabel',
+      'customerPaysGatewayFee',
+      'gatewayFeePercent',
+      'taxRate',
+      'gstin',
+    ];
     const touchesPayment = paymentKeys.some((k) => req.body && k in req.body);
     if (touchesPayment && !getPermissions(req.user).includes('payment:manage')) {
       return res.status(403).json({ success: false, error: 'Permission denied: payment:manage' });

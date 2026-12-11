@@ -181,3 +181,18 @@ export const computeCheckoutSummary = ({
     total,
   };
 };
+
+export const calculateGatewayFee = ({
+  amountBeforeFee = 0,
+  paymentMethod = 'cod',
+  customerPaysGatewayFee = true,
+  gatewayFeePercent = 2.36,
+}) => {
+  const isOnline = Boolean(paymentMethod && paymentMethod !== 'cod');
+  const rate = Math.max(0, Number(gatewayFeePercent) || 0);
+  if (!isOnline || !customerPaysGatewayFee || rate <= 0 || amountBeforeFee <= 0) {
+    return { gatewayFeePercent: 0, gatewayFee: 0 };
+  }
+  const gatewayFee = round2((Number(amountBeforeFee) * rate) / 100);
+  return { gatewayFeePercent: round2(rate), gatewayFee };
+};

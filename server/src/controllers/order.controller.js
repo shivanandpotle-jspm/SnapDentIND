@@ -6,14 +6,39 @@ import getRazorpay from '../config/razorpay.js';
 import { sendOrderConfirmationEmail, sendOrderStatusEmail } from '../services/email.service.js';
 import { generateInvoicePDF } from '../utils/invoice.js';
 import ContactMessage from '../models/ContactMessage.js';
+import Settings from '../models/Settings.js';
 import { getPermissions } from '../middleware/permissions.js';
 import {
+  calculateGatewayFee,
   calculateOrderTax,
   getStateCode,
   round2,
   SELLER_STATE,
   SELLER_STATE_CODE,
 } from '../utils/gst.js';
+
+/**
+ * GET /api/orders/payment-config — Public checkout gateway fee & shipping config
+ */
+export const getPaymentConfig = async (req, res, next) => {
+  try {
+    const s = await Settings.getStoreSettings();
+    res.json({
+      success: true,
+      config: {
+        customerPaysGatewayFee: s.customerPaysGatewayFee !== false,
+        gatewayFeePercent: Number(s.gatewayFeePercent ?? 2.36),
+        razorpayEnabled: s.razorpayEnabled !== false,
+        codEnabled: s.codEnabled !== false,
+        razorpayLabel: s.razorpayLabel || 'Card / UPI / Net Banking (Razorpay)',
+        freeShippingThreshold: Number(s.freeShippingThreshold ?? 500),
+        flatShippingFee: Number(s.flatShippingFee ?? 50),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 
 /**
  * POST /api/orders — Create order + Razorpay payment order
@@ -60,9 +85,19 @@ export const createOrder = async (req, res, next) => {
       sellerState: SELLER_STATE,
     });
 
-    const shipping = taxSummary.subtotal > 500 ? 0 : 50;
+    const storeSettings = await Settings.getStoreSettings();
+    const freeThreshold = Number(storeSettings.freeShippingThreshold ?? 500);
+    const flatShipping = Number(storeSettings.flatShippingFee ?? 50);
+    const shipping = taxSummary.subtotal > freeThreshold ? 0 : flatShipping;
     const tax = taxSummary.taxTotal;
-    const total = round2(taxSummary.taxableTotal + tax + shipping);
+    const amountBeforeFee = round2(taxSummary.taxableTotal + tax + shipping);
+    const { gatewayFee, gatewayFeePercent } = calculateGatewayFee({
+      amountBeforeFee,
+      paymentMethod,
+      customerPaysGatewayFee: storeSettings.customerPaysGatewayFee !== false,
+      gatewayFeePercent: Number(storeSettings.gatewayFeePercent ?? 2.36),
+    });
+    const total = round2(amountBeforeFee + gatewayFee);
 
     const enrichedAddress = {
       ...shippingAddress,
@@ -85,6 +120,8 @@ export const createOrder = async (req, res, next) => {
       sgstTotal: taxSummary.sgstTotal,
       igstTotal: taxSummary.igstTotal,
       tax,
+      gatewayFeePercent,
+      gatewayFee,
       total,
       statusHistory: [{ status: 'pending', note: 'Order placed' }],
     });

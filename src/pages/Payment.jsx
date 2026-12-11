@@ -3,10 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import CheckoutStepper from '../components/CheckoutStepper';
 import { useAuth } from '../context/AuthContext';
 import { getCart } from '../api/cart';
-import { createOrder, verifyPayment } from '../api/orders';
+import { createOrder, getPaymentConfig, verifyPayment } from '../api/orders';
 import { useStore } from '../store';
 import { formatINR } from '../utils/format';
-import { computeCheckoutSummary } from '../utils/gst';
+import { calculateGatewayFee, computeCheckoutSummary, round2 } from '../utils/gst';
 import GstSummaryRows from '../components/GstSummaryRows';
 import './Checkout.css';
 
@@ -29,6 +29,12 @@ export default function Payment() {
   const [loading, setLoading] = useState(true);
   const [shippingAddress, setShippingAddress] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('cod');
+  const [paymentConfig, setPaymentConfig] = useState({
+    customerPaysGatewayFee: true,
+    gatewayFeePercent: 2.36,
+    razorpayEnabled: true,
+    codEnabled: true,
+  });
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState('');
 
@@ -46,6 +52,17 @@ export default function Payment() {
     }
     setShippingAddress(JSON.parse(saved));
 
+    getPaymentConfig()
+      .then((res) => {
+        if (res?.config) {
+          setPaymentConfig(res.config);
+          if (res.config.codEnabled === false && res.config.razorpayEnabled !== false) {
+            setPaymentMethod((prev) => (prev === 'cod' ? 'upi' : prev));
+          }
+        }
+      })
+      .catch(() => {});
+
     getCart().then(data => {
       if (data.cart.length === 0) {
         navigate('/cart');
@@ -61,13 +78,22 @@ export default function Payment() {
     shipping,
     discountAmount,
     taxSummary,
-    total,
+    total: amountBeforeFee,
   } = computeCheckoutSummary({
     cartItems,
     storeProducts: store.products || [],
     appliedDiscount,
     customerState: shippingAddress?.state,
   });
+
+  const { gatewayFee, gatewayFeePercent } = calculateGatewayFee({
+    amountBeforeFee,
+    paymentMethod,
+    customerPaysGatewayFee: paymentConfig.customerPaysGatewayFee,
+    gatewayFeePercent: paymentConfig.gatewayFeePercent,
+  });
+
+  const total = round2(amountBeforeFee + gatewayFee);
 
   const handlePlaceOrder = async () => {
     setError('');
@@ -160,20 +186,37 @@ export default function Payment() {
 
           <div className="payment-methods">
             {[
-              { id: 'card', label: 'Credit / Debit Card (Razorpay)', icon: 'credit_card' },
-              { id: 'upi', label: 'UPI Payment', icon: 'qr_code_2' },
-              { id: 'netbanking', label: 'Net Banking', icon: 'account_balance' },
-              { id: 'cod', label: 'Cash on Delivery', icon: 'payments' },
+              ...(paymentConfig.razorpayEnabled !== false
+                ? [
+                    { id: 'card', label: 'Credit / Debit Card (Razorpay)', icon: 'credit_card', isOnline: true },
+                    { id: 'upi', label: 'UPI Payment', icon: 'qr_code_2', isOnline: true },
+                    { id: 'netbanking', label: 'Net Banking', icon: 'account_balance', isOnline: true },
+                  ]
+                : []),
+              ...(paymentConfig.codEnabled !== false
+                ? [{ id: 'cod', label: 'Cash on Delivery', icon: 'payments', isOnline: false }]
+                : []),
             ].map(m => (
-              <label key={m.id} className="payment-method card">
-                <input 
-                  type="radio" 
-                  name="payment" 
-                  checked={paymentMethod === m.id} 
-                  onChange={() => setPaymentMethod(m.id)} 
-                />
-                <span className="material-symbols-outlined payment-method-icon">{m.icon}</span>
-                <span className="payment-method-label">{m.label}</span>
+              <label key={m.id} className="payment-method card" style={{ justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <input 
+                    type="radio" 
+                    name="payment" 
+                    checked={paymentMethod === m.id} 
+                    onChange={() => setPaymentMethod(m.id)} 
+                  />
+                  <span className="material-symbols-outlined payment-method-icon">{m.icon}</span>
+                  <span className="payment-method-label">{m.label}</span>
+                </div>
+                {m.isOnline && paymentConfig.customerPaysGatewayFee && paymentConfig.gatewayFeePercent > 0 ? (
+                  <span style={{ fontSize: 12, color: '#64748b', fontWeight: 500 }}>
+                    +{paymentConfig.gatewayFeePercent}% Gateway Fee
+                  </span>
+                ) : (
+                  <span style={{ fontSize: 12, color: '#15803d', fontWeight: 500 }}>
+                    No Gateway Fee
+                  </span>
+                )}
               </label>
             ))}
           </div>
@@ -218,6 +261,12 @@ export default function Payment() {
           )}
           <div className="summary-row"><span className="summary-label">Shipping</span><span className="summary-value free-shipping-text">{shipping === 0 ? 'Free' : formatINR(shipping)}</span></div>
           <GstSummaryRows taxSummary={taxSummary} />
+          {gatewayFee > 0 && (
+            <div className="summary-row">
+              <span className="summary-label">Payment Gateway Charges ({gatewayFeePercent}%)</span>
+              <span className="summary-value">{formatINR(gatewayFee)}</span>
+            </div>
+          )}
           <div className="summary-divider" />
           <div className="summary-row summary-total"><span>Total</span><span>{formatINR(total)}</span></div>
         </aside>
