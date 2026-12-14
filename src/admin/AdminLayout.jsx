@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { label: 'Doctor Reviews', icon: 'reviews', path: '/admin/reviews', perms: ['review:manage'] },
   { section: 'Sales & Users' },
   { label: 'Orders', icon: 'receipt_long', path: '/admin/orders', perms: ['order:view', 'order:update'] },
+  { label: 'Invoice Reports', icon: 'summarize', path: '/admin/reports', perms: ['order:view'] },
   { label: 'Customers', icon: 'group', path: '/admin/customers', perms: ['customer:view', 'user:manage'] },
   { label: 'Vendors', icon: 'storefront', path: '/admin/vendors', perms: ['vendor:manage'] },
   { label: 'Messages', icon: 'inbox', path: '/admin/messages', perms: ['message:manage'] },

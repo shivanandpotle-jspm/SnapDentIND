@@ -1,9 +1,11 @@
 import PDFDocument from 'pdfkit';
+import Settings from '../models/Settings.js';
 import { amountInWordsINR, getStateCode, round2, SELLER_STATE, SELLER_STATE_CODE } from './gst.js';
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const generateInvoicePDF = async (order) => {
+  const storeSettings = await Settings.getStoreSettings();
   return new Promise((resolve, reject) => {
     try {
       const doc = new PDFDocument({ margin: 40, size: 'A4' });
@@ -21,7 +23,12 @@ export const generateInvoicePDF = async (order) => {
       const buyerStateCode = addr.stateCode || getStateCode(buyerState);
       const sellerState = order.sellerState || SELLER_STATE;
       const sellerStateCode = order.sellerStateCode || SELLER_STATE_CODE;
-      const sellerGstin = process.env.SELLER_GSTIN || '27AAAFJ2952L1Z7';
+      const sellerGstin = (
+        order.sellerGstin ||
+        storeSettings?.gstin ||
+        process.env.SELLER_GSTIN ||
+        '27AAAFJ2952L1Z7'
+      ).trim().toUpperCase();
 
       // Header (Left: Brand, Right: Invoice Metadata)
       doc.fillColor('#E31E24')

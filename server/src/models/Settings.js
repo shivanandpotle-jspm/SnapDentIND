@@ -54,6 +54,9 @@ export const DEFAULT_STORE_SETTINGS = {
 
 settingsSchema.statics.getStoreSettings = async function () {
   try {
+    if (mongoose.connection.readyState !== 1) {
+      return { ...DEFAULT_STORE_SETTINGS };
+    }
     const doc = await this.findOne({ key: 'default' }).lean();
     if (!doc) return { ...DEFAULT_STORE_SETTINGS };
     return { ...DEFAULT_STORE_SETTINGS, ...doc };

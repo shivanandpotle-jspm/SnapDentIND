@@ -340,6 +340,9 @@ export const updateSettings = async (req, res, next) => {
         updates[key] = req.body[key];
       }
     }
+    if (updates.gstin !== undefined) {
+      updates.gstin = String(updates.gstin).trim().toUpperCase();
+    }
     if (updates.gatewayFeePercent !== undefined) {
       const fee = Number(updates.gatewayFeePercent);
       if (!Number.isFinite(fee) || fee < 0 || fee > 15) {

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { getAllOrders, updateOrderStatus as updateOrderStatusApi } from '../api/orders';
 import { getBlob } from '../api/client';
 import { formatINR } from '../utils/format';
@@ -263,6 +264,10 @@ export default function AdminOrders() {
           <h1>Orders</h1>
           <p>View and manage customer orders</p>
         </div>
+        <Link to="/admin/reports" className="admin-btn admin-btn--secondary">
+          <span className="material-symbols-outlined">summarize</span>
+          Monthly &amp; Yearly Invoice Reports
+        </Link>
       </div>
 
       <div className="admin-tabs">

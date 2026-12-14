@@ -5,6 +5,7 @@ import User from '../models/User.js';
 import getRazorpay from '../config/razorpay.js';
 import { sendOrderConfirmationEmail, sendOrderStatusEmail } from '../services/email.service.js';
 import { generateInvoicePDF } from '../utils/invoice.js';
+import { generateInvoiceReportPDF } from '../utils/invoiceReport.js';
 import ContactMessage from '../models/ContactMessage.js';
 import Settings from '../models/Settings.js';
 import { getPermissions } from '../middleware/permissions.js';
@@ -564,6 +565,234 @@ export const downloadInvoice = async (req, res, next) => {
     
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename=Invoice-${order.orderId}.pdf`);
+    res.send(pdfBuffer);
+  } catch (error) {
+    next(error);
+  }
+};
+
+const IST_OFFSET_MS = 330 * 60 * 1000;
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/**
+ * Shared aggregator for Monthly & Yearly GST Invoice Reports.
+ */
+export const computeInvoiceReportData = ({
+  orders = [],
+  period = 'monthly',
+  year,
+  month,
+  statusFilter = 'exclude_cancelled',
+}) => {
+  const normalizedPeriod = period === 'yearly' ? 'yearly' : 'monthly';
+  const nowIst = new Date(Date.now() + IST_OFFSET_MS);
+  const targetYear = Math.min(2100, Math.max(2020, parseInt(year, 10) || nowIst.getUTCFullYear()));
+  const targetMonth = Math.min(12, Math.max(1, parseInt(month, 10) || (nowIst.getUTCMonth() + 1)));
+
+  let cancelledInvoices = 0;
+  let paidInvoices = 0;
+  let pendingInvoices = 0;
+
+  const includedOrders = [];
+  for (const o of orders) {
+    if (o.status === 'cancelled') cancelledInvoices++;
+    if (statusFilter === 'exclude_cancelled' && o.status === 'cancelled') continue;
+    if (statusFilter === 'paid' && o.paymentStatus !== 'paid') continue;
+    if (statusFilter === 'delivered' && o.status !== 'delivered') continue;
+
+    if (o.paymentStatus === 'paid') paidInvoices++;
+    else if (o.status !== 'cancelled') pendingInvoices++;
+    includedOrders.push(o);
+  }
+
+  const summary = {
+    totalInvoices: includedOrders.length,
+    paidInvoices,
+    pendingInvoices,
+    cancelledInvoices,
+    subtotal: 0,
+    discountTotal: 0,
+    taxableTotal: 0,
+    cgstTotal: 0,
+    sgstTotal: 0,
+    igstTotal: 0,
+    taxTotal: 0,
+    shippingTotal: 0,
+    gatewayFeeTotal: 0,
+    grossSales: 0,
+  };
+
+  const monthlyBreakdown = normalizedPeriod === 'yearly'
+    ? MONTH_NAMES.map((monthName, idx) => ({
+        month: idx + 1,
+        monthName,
+        invoiceCount: 0,
+        subtotal: 0,
+        discountTotal: 0,
+        taxableTotal: 0,
+        cgstTotal: 0,
+        sgstTotal: 0,
+        igstTotal: 0,
+        taxTotal: 0,
+        shippingTotal: 0,
+        gatewayFeeTotal: 0,
+        grossSales: 0,
+      }))
+    : null;
+
+  const invoices = includedOrders.map((o) => {
+    const subtotal = round2(o.subtotal || 0);
+    const discount = round2(o.discount || 0);
+    const taxableAmount = round2(Math.max(0, subtotal - discount));
+    const cgstTotal = round2(o.cgstTotal || 0);
+    const sgstTotal = round2(o.sgstTotal || 0);
+    const igstTotal = round2(o.igstTotal || 0);
+    const tax = round2(o.tax ?? (cgstTotal + sgstTotal + igstTotal));
+    const shipping = round2(o.shipping || 0);
+    const gatewayFee = round2(o.gatewayFee || 0);
+    const total = round2(o.total || 0);
+
+    summary.subtotal = round2(summary.subtotal + subtotal);
+    summary.discountTotal = round2(summary.discountTotal + discount);
+    summary.taxableTotal = round2(summary.taxableTotal + taxableAmount);
+    summary.cgstTotal = round2(summary.cgstTotal + cgstTotal);
+    summary.sgstTotal = round2(summary.sgstTotal + sgstTotal);
+    summary.igstTotal = round2(summary.igstTotal + igstTotal);
+    summary.taxTotal = round2(summary.taxTotal + tax);
+    summary.shippingTotal = round2(summary.shippingTotal + shipping);
+    summary.gatewayFeeTotal = round2(summary.gatewayFeeTotal + gatewayFee);
+    summary.grossSales = round2(summary.grossSales + total);
+
+    if (monthlyBreakdown) {
+      const istCreated = new Date(new Date(o.createdAt).getTime() + IST_OFFSET_MS);
+      const bucket = monthlyBreakdown[istCreated.getUTCMonth()];
+      if (bucket) {
+        bucket.invoiceCount += 1;
+        bucket.subtotal = round2(bucket.subtotal + subtotal);
+        bucket.discountTotal = round2(bucket.discountTotal + discount);
+        bucket.taxableTotal = round2(bucket.taxableTotal + taxableAmount);
+        bucket.cgstTotal = round2(bucket.cgstTotal + cgstTotal);
+        bucket.sgstTotal = round2(bucket.sgstTotal + sgstTotal);
+        bucket.igstTotal = round2(bucket.igstTotal + igstTotal);
+        bucket.taxTotal = round2(bucket.taxTotal + tax);
+        bucket.shippingTotal = round2(bucket.shippingTotal + shipping);
+        bucket.gatewayFeeTotal = round2(bucket.gatewayFeeTotal + gatewayFee);
+        bucket.grossSales = round2(bucket.grossSales + total);
+      }
+    }
+
+    const addr = o.shippingAddress || {};
+    const customerName = o.user?.name
+      || `${addr.firstName || ''} ${addr.lastName || ''}`.trim()
+      || 'Customer';
+
+    return {
+      _id: o._id,
+      orderId: o.orderId,
+      createdAt: o.createdAt,
+      customerName,
+      customerEmail: o.user?.email || '',
+      companyName: addr.companyName || '',
+      buyerGstin: addr.gstin || '',
+      placeOfSupply: o.placeOfSupply || addr.state || '',
+      paymentMethod: o.paymentMethod,
+      paymentStatus: o.paymentStatus,
+      status: o.status,
+      itemsCount: Array.isArray(o.items) ? o.items.length : 0,
+      subtotal,
+      discount,
+      taxableAmount,
+      cgstTotal,
+      sgstTotal,
+      igstTotal,
+      tax,
+      shipping,
+      gatewayFee,
+      total,
+    };
+  });
+
+  const statusLabels = {
+    exclude_cancelled: 'Active Orders (Excl. Cancelled)',
+    all: 'All Orders (Incl. Cancelled)',
+    paid: 'Paid Invoices Only',
+    delivered: 'Delivered Orders Only',
+  };
+
+  return {
+    period: normalizedPeriod,
+    year: targetYear,
+    month: normalizedPeriod === 'monthly' ? targetMonth : null,
+    label: normalizedPeriod === 'yearly'
+      ? `${targetYear}`
+      : `${MONTH_NAMES[targetMonth - 1]} ${targetYear}`,
+    statusFilter,
+    statusLabel: statusLabels[statusFilter] || statusLabels.exclude_cancelled,
+    summary,
+    monthlyBreakdown,
+    invoices,
+  };
+};
+
+const fetchReportForQuery = async (query) => {
+  const period = query.period === 'yearly' ? 'yearly' : 'monthly';
+  const nowIst = new Date(Date.now() + IST_OFFSET_MS);
+  const year = Math.min(2100, Math.max(2020, parseInt(query.year, 10) || nowIst.getUTCFullYear()));
+  const month = Math.min(12, Math.max(1, parseInt(query.month, 10) || (nowIst.getUTCMonth() + 1)));
+  const statusFilter = query.statusFilter || 'exclude_cancelled';
+
+  const startDate = period === 'yearly'
+    ? new Date(Date.UTC(year, 0, 1, 0, 0, 0) - IST_OFFSET_MS)
+    : new Date(Date.UTC(year, month - 1, 1, 0, 0, 0) - IST_OFFSET_MS);
+  const endDate = period === 'yearly'
+    ? new Date(Date.UTC(year + 1, 0, 1, 0, 0, 0) - IST_OFFSET_MS)
+    : new Date(Date.UTC(year, month, 1, 0, 0, 0) - IST_OFFSET_MS);
+
+  const orders = await Order.find({
+    createdAt: { $gte: startDate, $lt: endDate },
+  })
+    .populate('user', 'name email')
+    .sort({ createdAt: 1 })
+    .lean();
+
+  const currentYear = nowIst.getUTCFullYear();
+  const availableYears = [];
+  for (let y = Math.min(2024, year); y <= Math.max(currentYear, year); y++) {
+    availableYears.push(y);
+  }
+
+  const report = computeInvoiceReportData({ orders, period, year, month, statusFilter });
+  return { ...report, availableYears: availableYears.reverse() };
+};
+
+/**
+ * GET /api/orders/reports/invoices — Monthly & Yearly Invoice Report (Admin)
+ */
+export const getInvoiceReport = async (req, res, next) => {
+  try {
+    const report = await fetchReportForQuery(req.query || {});
+    res.json({ success: true, report });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /api/orders/reports/invoices/pdf — Download Monthly or Yearly Invoice Report PDF (Admin)
+ */
+export const downloadInvoiceReportPDF = async (req, res, next) => {
+  try {
+    const report = await fetchReportForQuery(req.query || {});
+    const pdfBuffer = await generateInvoiceReportPDF(report);
+    const suffix = report.period === 'yearly'
+      ? `${report.year}`
+      : `${report.year}-${String(report.month).padStart(2, '0')}`;
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename=SnapDent-Invoice-Report-${suffix}.pdf`);
     res.send(pdfBuffer);
   } catch (error) {
     next(error);

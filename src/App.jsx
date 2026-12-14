@@ -36,6 +36,7 @@ import AdminDiscounts from './admin/AdminDiscounts';
 import AdminBanners from './admin/AdminBanners';
 import AdminReviews from './admin/AdminReviews';
 import AdminOrders from './admin/AdminOrders';
+import AdminInvoiceReports from './admin/AdminInvoiceReports';
 import AdminCustomers from './admin/AdminCustomers';
 import AdminMessages from './admin/AdminMessages';
 import AdminCategories from './admin/AdminCategories';
@@ -97,6 +98,7 @@ function AppContent() {
           <Route path="banners" element={<AdminBanners />} />
           <Route path="reviews" element={<AdminReviews />} />
           <Route path="orders" element={<AdminOrders />} />
+          <Route path="reports" element={<AdminInvoiceReports />} />
           <Route path="customers" element={<AdminCustomers />} />
           <Route path="vendors" element={<AdminVendors />} />
           <Route path="messages" element={<AdminMessages />} />
