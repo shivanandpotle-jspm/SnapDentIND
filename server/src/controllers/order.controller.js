@@ -318,6 +318,133 @@ export const verifyPayment = async (req, res, next) => {
 };
 
 /**
+ * POST /api/orders/webhook — Razorpay Server Webhook Receiver
+ * Verifies X-Razorpay-Signature against raw request body using RAZORPAY_WEBHOOK_SECRET.
+ */
+export const razorpayWebhook = async (req, res, next) => {
+  try {
+    const webhookSecret = (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim().replace(/^['"]|['"]$/g, '').trim();
+    if (!webhookSecret) {
+      return res.status(500).json({ success: false, error: 'Razorpay webhook secret not configured on server.' });
+    }
+
+    const signature = (req.get('x-razorpay-signature') || '').trim();
+    const rawBody = Buffer.isBuffer(req.rawBody)
+      ? req.rawBody
+      : Buffer.from(JSON.stringify(req.body || {}), 'utf8');
+
+    const expectedSignature = crypto
+      .createHmac('sha256', webhookSecret)
+      .update(rawBody)
+      .digest('hex');
+
+    const isValidHex = /^[a-f0-9]+$/i.test(signature) && signature.length === expectedSignature.length;
+    const isVerified = isValidHex && crypto.timingSafeEqual(
+      Buffer.from(expectedSignature, 'hex'),
+      Buffer.from(signature, 'hex')
+    );
+
+    if (!isVerified) {
+      return res.status(400).json({ success: false, error: 'Invalid Razorpay webhook signature.' });
+    }
+
+    const event = req.body?.event;
+    const paymentEntity = req.body?.payload?.payment?.entity;
+    const orderEntity = req.body?.payload?.order?.entity;
+    const refundEntity = req.body?.payload?.refund?.entity;
+
+    if (event === 'payment.captured' || event === 'order.paid') {
+      const rzpOrderId = paymentEntity?.order_id || orderEntity?.id;
+      const rzpPaymentId = paymentEntity?.id;
+      const receiptOrderId = orderEntity?.receipt;
+
+      const query = rzpOrderId
+        ? (receiptOrderId ? { $or: [{ razorpayOrderId: rzpOrderId }, { orderId: receiptOrderId }] } : { razorpayOrderId: rzpOrderId })
+        : (receiptOrderId ? { orderId: receiptOrderId } : null);
+
+      if (!query) {
+        return res.json({ received: true, ignored: 'missing_order_reference' });
+      }
+
+      const order = await Order.findOne(query);
+      if (!order) {
+        return res.json({ received: true, ignored: 'order_not_found' });
+      }
+
+      if (order.paymentStatus === 'paid') {
+        return res.json({ received: true, status: 'already_paid', orderId: order.orderId });
+      }
+
+      const paidPaise = Number(paymentEntity?.amount ?? orderEntity?.amount_paid ?? 0);
+      const expectedPaise = Math.round(order.total * 100);
+      if (paidPaise > 0 && paidPaise < expectedPaise - 10) {
+        return res.status(400).json({ success: false, error: 'Captured amount is less than order total.' });
+      }
+
+      order.paymentStatus = 'paid';
+      order.razorpayOrderId = order.razorpayOrderId || rzpOrderId;
+      if (rzpPaymentId) order.razorpayPaymentId = rzpPaymentId;
+      if (order.status === 'pending') {
+        order.status = 'confirmed';
+      }
+      order.statusHistory.push({
+        status: order.status,
+        note: `Payment confirmed via Razorpay webhook (${event})`,
+      });
+      await order.save();
+
+      await order.populate('user', 'name email');
+      if (order.user?.email) {
+        try {
+          const invoiceBuffer = await generateInvoicePDF(order);
+          await sendOrderConfirmationEmail(order.user.email, order.user.name, order, invoiceBuffer);
+        } catch (emailErr) {
+          console.error('Webhook order confirmation email failed:', emailErr.message);
+        }
+      }
+
+      return res.json({ received: true, status: 'confirmed', orderId: order.orderId });
+    }
+
+    if (event === 'payment.failed') {
+      const rzpOrderId = paymentEntity?.order_id;
+      if (rzpOrderId) {
+        const order = await Order.findOne({ razorpayOrderId: rzpOrderId });
+        if (order && order.paymentStatus !== 'paid') {
+          order.paymentStatus = 'failed';
+          order.statusHistory.push({
+            status: order.status,
+            note: `Payment attempt failed via webhook: ${paymentEntity?.error_description || paymentEntity?.error_reason || 'Gateway failure'}`,
+          });
+          await order.save();
+        }
+      }
+      return res.json({ received: true, status: 'failed_recorded' });
+    }
+
+    if (event === 'refund.processed') {
+      const rzpPaymentId = refundEntity?.payment_id;
+      if (rzpPaymentId) {
+        const order = await Order.findOne({ razorpayPaymentId: rzpPaymentId });
+        if (order && order.paymentStatus !== 'refunded') {
+          order.paymentStatus = 'refunded';
+          order.statusHistory.push({
+            status: order.status,
+            note: 'Refund processed via Razorpay webhook',
+          });
+          await order.save();
+        }
+      }
+      return res.json({ received: true, status: 'refund_recorded' });
+    }
+
+    return res.json({ received: true, ignored: event || 'unhandled_event' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * GET /api/orders — List all orders (Admin)
  */
 export const getOrders = async (req, res, next) => {

@@ -8,6 +8,7 @@ import {
   getOrder,
   updateOrderStatus,
   verifyPayment,
+  razorpayWebhook,
   downloadInvoice,
   getPaymentConfig,
 } from '../controllers/order.controller.js';
@@ -15,6 +16,7 @@ import {
 const router = Router();
 
 router.get('/payment-config', getPaymentConfig);
+router.post('/webhook', razorpayWebhook);
 router.post('/', protect, createOrder);
 router.post('/verify-payment', protect, verifyPayment);
 router.get('/', protect, adminOnly, requirePermission('order:view'), getOrders);

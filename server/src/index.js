@@ -113,8 +113,15 @@ app.use([
   '/admin/admins/accept-invitation',
 ], recoveryLimiter);
 
-// Body parsing
-app.use(express.json({ limit: '10mb' }));
+// Body parsing (preserve rawBuffer for Razorpay webhook signature verification)
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, _res, buf) => {
+    if (req.originalUrl && req.originalUrl.includes('/webhook')) {
+      req.rawBody = buf;
+    }
+  },
+}));
 app.use(express.urlencoded({ extended: true }));
 
 // Logging
