@@ -340,6 +340,8 @@ export const loadStoreFromAPI = async () => {
         subcategory: p.subcategory || '',
         price: p.discountPrice || p.price,
         originalPrice: p.price,
+        discountPrice: p.discountPrice || null,
+        visible: p.isVisible !== false,
         description: p.description,
         image: primaryImg,
         images: imgList.length > 0 ? imgList : [primaryImg],

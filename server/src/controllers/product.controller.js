@@ -221,14 +221,34 @@ export const updateProduct = async (req, res, next) => {
     if (name !== undefined) product.name = name;
     if (category !== undefined) product.category = category;
     if (subcategory !== undefined) product.subcategory = subcategory;
-    if (price !== undefined) product.price = Number(price);
-    if (discountPrice !== undefined) product.discountPrice = Number(discountPrice);
+    if (price !== undefined) {
+      const parsedPrice = Number(price);
+      if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+        return res.status(400).json({ success: false, error: 'Valid non-negative price is required.' });
+      }
+      product.price = parsedPrice;
+    }
+    if (discountPrice === null || discountPrice === '') {
+      product.discountPrice = undefined;
+    } else if (discountPrice !== undefined) {
+      const parsedDiscount = Number(discountPrice);
+      if (!Number.isFinite(parsedDiscount) || parsedDiscount < 0) {
+        return res.status(400).json({ success: false, error: 'Valid non-negative discount price is required.' });
+      }
+      product.discountPrice = parsedDiscount;
+    }
     if (description !== undefined) product.description = description;
     if (material !== undefined) product.material = material;
     if (sku !== undefined) product.sku = sku;
     if (hsnCode !== undefined) product.hsnCode = String(hsnCode).trim().toUpperCase();
     if (gstRate !== undefined) product.gstRate = parseGstRate(gstRate, 0);
-    if (stock !== undefined) product.stock = Number(stock);
+    if (stock !== undefined) {
+      const parsedStock = Number(stock);
+      if (!Number.isFinite(parsedStock) || parsedStock < 0) {
+        return res.status(400).json({ success: false, error: 'Valid non-negative stock quantity is required.' });
+      }
+      product.stock = parsedStock;
+    }
     if (badge !== undefined) product.badge = badge;
     if (inStock !== undefined) product.inStock = inStock;
     if (isVisible !== undefined) product.isVisible = isVisible;

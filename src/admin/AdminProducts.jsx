@@ -70,11 +70,13 @@ export default function AdminProducts() {
       : (p.image ? [p.image] : []);
 
     setForm({
-      name: p.name, category: p.category, subcategory: p.subcategory || '',
-      price: String(p.price), discountPrice: p.discountPrice ? String(p.discountPrice) : '', description: p.description,
+      name: p.name || '', category: p.category || '', subcategory: p.subcategory || '',
+      price: String(p.originalPrice ?? p.price ?? ''),
+      discountPrice: p.discountPrice ? String(p.discountPrice) : '',
+      description: p.description || '',
       material: p.material || '', sku: p.sku || `SKU-${p.id}`, hsnCode: p.hsnCode || '', gstRate: String(p.gstRate ?? 0), stock: String(p.stock ?? 50),
-      status: p.inStock ? 'Active' : 'Out of Stock', badge: p.badge || '',
-      featured: !!p.badge, visible: true,
+      status: p.inStock === false ? 'Out of Stock' : 'Active', badge: p.badge || '',
+      featured: Boolean(p.isFeatured ?? p.badge), visible: p.visible !== false,
       image: pImages[0] || p.image || '',
       images: pImages,
     });
@@ -86,10 +88,23 @@ export default function AdminProducts() {
     const e = {};
     if (!form.name.trim()) e.name = 'Product name is required';
     if (!form.category) e.category = 'Category is required';
-    if (!form.price || isNaN(form.price) || Number(form.price) <= 0) e.price = 'Valid price is required';
+    const parsedPrice = Number(form.price);
+    if (form.price === '' || !Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      e.price = 'Valid price greater than 0 is required';
+    }
+    if (form.discountPrice !== '') {
+      const parsedDiscount = Number(form.discountPrice);
+      if (!Number.isFinite(parsedDiscount) || parsedDiscount < 0) {
+        e.discountPrice = 'Valid discount price is required';
+      }
+    }
     if (!form.description.trim()) e.description = 'Description is required';
     setFormErrors(e);
-    return Object.keys(e).length === 0;
+    if (Object.keys(e).length > 0) {
+      showToast(Object.values(e)[0], 'error');
+      return false;
+    }
+    return true;
   };
 
   const handleSave = async (e) => {
@@ -97,25 +112,27 @@ export default function AdminProducts() {
     if (!validateForm() || saving) return;
 
     setSaving(true);
-    const prodPrice = Number(form.price) || 0;
-    const prodDiscountPrice = form.discountPrice ? Number(form.discountPrice) : undefined;
-    const prodStock = Number(form.stock) || 50;
+    const prodPrice = Number(form.price);
+    const prodDiscountPrice = form.discountPrice !== '' ? Number(form.discountPrice) : null;
+    const prodStock = form.stock === '' ? 50 : Math.max(0, Number(form.stock) || 0);
     const prodImages = (form.images && form.images.length > 0)
       ? form.images.map(url => ({ url }))
       : (form.image ? [{ url: form.image }] : [{ url: `https://placehold.co/400x400/f8fafc/1A3673?text=${encodeURIComponent(form.name)}` }]);
     const primaryImage = prodImages[0]?.url || form.image || '';
 
     const payload = {
-      name: form.name,
+      name: form.name.trim(),
       category: form.category,
       subcategory: form.subcategory,
       price: prodPrice,
       discountPrice: prodDiscountPrice,
-      description: form.description,
+      description: form.description.trim(),
       material: form.material,
       hsnCode: String(form.hsnCode || '').trim().toUpperCase(),
       gstRate: Number(form.gstRate) || 0,
       stock: prodStock,
+      inStock: form.status === 'Active' && prodStock > 0,
+      isVisible: form.visible,
       badge: form.badge || '',
       isFeatured: form.featured,
       image: primaryImage,
@@ -443,12 +460,13 @@ export default function AdminProducts() {
                 <div className="admin-form-row">
                   <div className="admin-form-group">
                     <label className="admin-form-label">Price (₹) <span>*</span></label>
-                    <input className={`admin-form-input ${formErrors.price ? 'admin-form-input--error' : ''}`} type="number" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} placeholder="0.00" />
+                    <input className={`admin-form-input ${formErrors.price ? 'admin-form-input--error' : ''}`} type="number" step="any" min="0" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} placeholder="0.00" />
                     {formErrors.price && <div className="admin-form-error">{formErrors.price}</div>}
                   </div>
                   <div className="admin-form-group">
                     <label className="admin-form-label">Discount Price (₹)</label>
-                    <input className="admin-form-input" type="number" value={form.discountPrice} onChange={e => setForm({ ...form, discountPrice: e.target.value })} placeholder="Leave empty if none" />
+                    <input className={`admin-form-input ${formErrors.discountPrice ? 'admin-form-input--error' : ''}`} type="number" step="any" min="0" value={form.discountPrice} onChange={e => setForm({ ...form, discountPrice: e.target.value })} placeholder="Leave empty if none" />
+                    {formErrors.discountPrice && <div className="admin-form-error">{formErrors.discountPrice}</div>}
                     <div className="admin-form-hint">Optional — shows as sale price</div>
                   </div>
                 </div>
