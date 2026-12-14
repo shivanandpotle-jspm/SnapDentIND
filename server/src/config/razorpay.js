@@ -4,11 +4,12 @@ let cachedClient = null;
 let cachedKeyId = '';
 let cachedKeySecret = '';
 
+const sanitizeEnv = (val) => (val || '').trim().replace(/^['"]|['"]$/g, '').trim();
 const isPlaceholder = (val) => !val || val.includes('placeholder') || val.includes('xxxxxxxx');
 
 const getRazorpay = () => {
-  const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
-  const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+  const keyId = sanitizeEnv(process.env.RAZORPAY_KEY_ID);
+  const keySecret = sanitizeEnv(process.env.RAZORPAY_KEY_SECRET);
 
   if (isPlaceholder(keyId) || !keySecret || isPlaceholder(keySecret)) {
     console.warn('⚠ Razorpay credentials not configured. Online payment features will be disabled.');

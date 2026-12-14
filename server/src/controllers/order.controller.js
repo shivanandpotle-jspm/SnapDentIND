@@ -140,9 +140,10 @@ export const createOrder = async (req, res, next) => {
           receipt: created.receipt,
         };
       } catch (rpErr) {
-        const status = rpErr?.statusCode === 401 ? 401 : 500;
-        const message = status === 401
-          ? 'Razorpay authentication failed. Check server credentials.'
+        console.error('Razorpay orders.create error:', rpErr?.statusCode, rpErr?.error?.code, rpErr?.error?.description || rpErr?.message);
+        const status = rpErr?.statusCode === 401 ? 502 : 500;
+        const message = rpErr?.statusCode === 401
+          ? 'Razorpay gateway authentication failed. Please check Render RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET.'
           : (rpErr?.error?.description || 'Failed to create Razorpay payment order.');
         return res.status(status).json({ success: false, error: message });
       }
@@ -219,7 +220,7 @@ export const createOrder = async (req, res, next) => {
       success: true,
       order,
       razorpayOrder,
-      razorpayKeyId: process.env.RAZORPAY_KEY_ID,
+      razorpayKeyId: (process.env.RAZORPAY_KEY_ID || '').trim().replace(/^['"]|['"]$/g, '').trim(),
     });
   } catch (error) {
     next(error);
@@ -245,7 +246,7 @@ export const verifyPayment = async (req, res, next) => {
       });
     }
 
-    const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+    const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim().replace(/^['"]|['"]$/g, '').trim();
     if (!keySecret) {
       return res.status(500).json({
         success: false,
