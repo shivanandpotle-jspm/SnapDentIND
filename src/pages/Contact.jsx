@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { post } from '../api/client';
-import { heroImages } from '../data/products';
 import './Contact.css';
+
+const OFFICE_LAT = 19.969417;
+const OFFICE_LNG = 73.741167;
+const OFFICE_DMS = `19°58'09.9"N 73°44'28.2"E`;
+const GOOGLE_MAPS_LINK = `https://www.google.com/maps/search/?api=1&query=${OFFICE_LAT},${OFFICE_LNG}`;
+const GOOGLE_MAPS_EMBED = `https://maps.google.com/maps?q=${OFFICE_LAT},${OFFICE_LNG}&z=17&output=embed`;
 
 export default function Contact() {
   const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '' });
@@ -107,8 +112,26 @@ export default function Contact() {
               Landline: <a href="tel:02536571474">0253 - 6571474</a>
             </p>
           </div>
-          <div className="contact-map">
-            <img src={heroImages.contact} alt="Khush-Dent Dental System / Snapdent India Office Location" />
+          <div className="contact-map card">
+            <iframe
+              title="Khush-Dent Dental System / SnapDent India Office Location"
+              src={GOOGLE_MAPS_EMBED}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              allowFullScreen
+            />
+            <div className="contact-map-bar">
+              <span>{OFFICE_DMS} · Nashik, Maharashtra</span>
+              <a
+                href={GOOGLE_MAPS_LINK}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="contact-map-link"
+              >
+                Open in Maps
+                <span className="material-symbols-outlined" style={{ fontSize: 15 }}>open_in_new</span>
+              </a>
+            </div>
           </div>
         </div>
       </div>
