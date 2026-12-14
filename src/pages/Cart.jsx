@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import CheckoutStepper from '../components/CheckoutStepper';
 import { useAuth } from '../context/AuthContext';
 import { getCart, updateCartItem, removeFromCart } from '../api/cart';
+import { getPaymentConfig } from '../api/orders';
 import { updateStore, useStore } from '../store';
 import { formatINR } from '../utils/format';
 import { computeCheckoutSummary, getSavedShippingState } from '../utils/gst';
@@ -21,6 +22,24 @@ export default function Cart() {
   const [promoError, setPromoError] = useState('');
   const [editingNoteId, setEditingNoteId] = useState(null);
   const [noteDraft, setNoteDraft] = useState('');
+  const [shippingConfig, setShippingConfig] = useState({
+    freeShippingThreshold: store.paymentConfig?.freeShippingThreshold ?? 500,
+    flatShippingFee: store.paymentConfig?.flatShippingFee ?? 50,
+  });
+
+  useEffect(() => {
+    getPaymentConfig()
+      .then((res) => {
+        if (res?.config) {
+          setShippingConfig({
+            freeShippingThreshold: Number(res.config.freeShippingThreshold ?? 500),
+            flatShippingFee: Number(res.config.flatShippingFee ?? 50),
+          });
+          updateStore('paymentConfig', { ...(store.paymentConfig || {}), ...res.config });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleApplyPromo = () => {
     if (!promoCode.trim()) return;
@@ -129,6 +148,8 @@ export default function Cart() {
     storeProducts: store.products || [],
     appliedDiscount,
     customerState: getSavedShippingState(),
+    freeShippingThreshold: shippingConfig.freeShippingThreshold,
+    flatShippingFee: shippingConfig.flatShippingFee,
   });
 
   if (loading || authLoading) {

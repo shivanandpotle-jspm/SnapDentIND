@@ -95,6 +95,15 @@ export default function AdminSettings() {
       const next = res?.settings || settings;
       setSettings((prev) => ({ ...prev, ...next }));
       updateStore('settings', next);
+      updateStore('paymentConfig', {
+        customerPaysGatewayFee: next.customerPaysGatewayFee !== false,
+        gatewayFeePercent: Number(next.gatewayFeePercent ?? 2.36),
+        razorpayEnabled: next.razorpayEnabled !== false,
+        codEnabled: next.codEnabled !== false,
+        razorpayLabel: next.razorpayLabel || 'Card / UPI / Net Banking (Razorpay)',
+        freeShippingThreshold: Number(next.freeShippingThreshold ?? 500),
+        flatShippingFee: Number(next.flatShippingFee ?? 50),
+      });
       showToast('Settings saved successfully!', 'success');
     } catch (err) {
       showToast(err.message || 'Failed to save settings', 'error');

@@ -149,10 +149,14 @@ export const computeCheckoutSummary = ({
   storeProducts = [],
   appliedDiscount = null,
   customerState = SELLER_STATE,
+  freeShippingThreshold = 500,
+  flatShippingFee = 50,
 }) => {
   const enriched = enrichCartWithGst(cartItems, storeProducts);
   const subtotal = round2(enriched.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 1), 0));
-  const shipping = enriched.length === 0 ? 0 : (subtotal > 500 ? 0 : 50);
+  const threshold = Math.max(0, Number(freeShippingThreshold ?? 500));
+  const flatFee = Math.max(0, Number(flatShippingFee ?? 50));
+  const shipping = enriched.length === 0 ? 0 : (subtotal > threshold ? 0 : flatFee);
 
   let discountAmount = 0;
   if (appliedDiscount) {

@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import CheckoutStepper from '../components/CheckoutStepper';
 import { useAuth } from '../context/AuthContext';
 import { getCart } from '../api/cart';
-import { useStore } from '../store';
+import { getPaymentConfig } from '../api/orders';
+import { updateStore, useStore } from '../store';
 import { formatINR } from '../utils/format';
 import { INDIAN_STATES, computeCheckoutSummary, getStateCode } from '../utils/gst';
 import GstSummaryRows from '../components/GstSummaryRows';
@@ -16,6 +17,10 @@ export default function Shipping() {
   const navigate = useNavigate();
   const [cartItems, setCartItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [shippingConfig, setShippingConfig] = useState({
+    freeShippingThreshold: store.paymentConfig?.freeShippingThreshold ?? 500,
+    flatShippingFee: store.paymentConfig?.flatShippingFee ?? 50,
+  });
   
   const [formData, setFormData] = useState({
     firstName: '',
@@ -40,6 +45,18 @@ export default function Shipping() {
     if (saved) {
       setFormData(JSON.parse(saved));
     }
+
+    getPaymentConfig()
+      .then((res) => {
+        if (res?.config) {
+          setShippingConfig({
+            freeShippingThreshold: Number(res.config.freeShippingThreshold ?? 500),
+            flatShippingFee: Number(res.config.flatShippingFee ?? 50),
+          });
+          updateStore('paymentConfig', { ...(store.paymentConfig || {}), ...res.config });
+        }
+      })
+      .catch(() => {});
 
     getCart().then(data => {
       if (data.cart.length === 0) {
@@ -75,6 +92,8 @@ export default function Shipping() {
     storeProducts: store.products || [],
     appliedDiscount,
     customerState: formData.state,
+    freeShippingThreshold: shippingConfig.freeShippingThreshold,
+    flatShippingFee: shippingConfig.flatShippingFee,
   });
 
   if (loading) return <div style={{ textAlign: 'center', padding: '100px 0' }}>Loading checkout...</div>;

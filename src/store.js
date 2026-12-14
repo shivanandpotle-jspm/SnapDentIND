@@ -101,6 +101,17 @@ const store = {
     currency: 'INR',
     taxRate: 18,
     lowStockThreshold: 10,
+    freeShippingThreshold: 500,
+    flatShippingFee: 50,
+  },
+
+  paymentConfig: {
+    customerPaysGatewayFee: true,
+    gatewayFeePercent: 2.36,
+    razorpayEnabled: true,
+    codEnabled: true,
+    freeShippingThreshold: 500,
+    flatShippingFee: 50,
   },
 
   // Static assets
@@ -298,12 +309,14 @@ export const loadStoreFromAPI = async () => {
       discountsRes,
       bannersRes,
       testimonialsRes,
+      paymentConfigRes,
     ] = await Promise.all([
       fetchAllProducts(),
       get('/categories'),
       get('/discounts'),
       get('/banners').catch(() => ({ banners: [] })),
       get('/testimonials').catch(() => null),
+      get('/orders/payment-config').catch(() => null),
     ]);
 
     // Map API products to the frontend format.
@@ -369,6 +382,10 @@ export const loadStoreFromAPI = async () => {
 
     if (Array.isArray(testimonialsRes?.testimonials)) {
       store.testimonials = testimonialsRes.testimonials;
+    }
+
+    if (paymentConfigRes?.config) {
+      store.paymentConfig = { ...store.paymentConfig, ...paymentConfigRes.config };
     }
 
     store.loaded = true;

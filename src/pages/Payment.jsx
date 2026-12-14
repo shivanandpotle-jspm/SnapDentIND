@@ -25,6 +25,8 @@ export default function Payment() {
     gatewayFeePercent: 2.36,
     razorpayEnabled: true,
     codEnabled: true,
+    freeShippingThreshold: store.paymentConfig?.freeShippingThreshold ?? 500,
+    flatShippingFee: store.paymentConfig?.flatShippingFee ?? 50,
   });
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState('');
@@ -75,6 +77,8 @@ export default function Payment() {
     storeProducts: store.products || [],
     appliedDiscount,
     customerState: shippingAddress?.state,
+    freeShippingThreshold: paymentConfig.freeShippingThreshold,
+    flatShippingFee: paymentConfig.flatShippingFee,
   });
 
   const { gatewayFee, gatewayFeePercent } = calculateGatewayFee({
