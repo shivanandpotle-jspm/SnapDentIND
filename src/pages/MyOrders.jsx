@@ -4,17 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { getMyOrders, verifyPayment, downloadInvoice } from '../api/orders';
 import { addProductReview } from '../api/products';
 import { formatINR } from '../utils/format';
+import { loadRazorpay } from '../utils/razorpay';
 import './MyOrders.css';
-
-const loadRazorpay = () => {
-  return new Promise((resolve) => {
-    const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-};
 
 const ORDER_STEPS = ['pending', 'confirmed', 'processing', 'shipped', 'delivered'];
 const STEP_ICONS = {
@@ -63,12 +54,18 @@ export default function MyOrders() {
         return;
       }
 
+      const keyId = razorpayKeyId || import.meta.env.VITE_RAZORPAY_KEY_ID;
+      if (!keyId || !order.razorpayOrderId) {
+        alert('Razorpay configuration or order reference missing. Please contact support.');
+        return;
+      }
+
       const options = {
-        key: razorpayKeyId,
+        key: keyId,
         amount: Math.round(order.total * 100),
         currency: 'INR',
         name: 'SnapDent India',
-        description: 'Retry Order Payment',
+        description: `Retry Order Payment (${order.orderId})`,
         order_id: order.razorpayOrderId,
         handler: async function (response) {
           try {
@@ -84,8 +81,11 @@ export default function MyOrders() {
             setViewOrder(updated);
             alert('Payment Successful!');
           } catch (err) {
-            alert('Payment verification failed.');
+            alert(err.message || 'Payment verification failed.');
           }
+        },
+        modal: {
+          ondismiss: function () {}
         },
         prefill: {
           name: user?.name,
@@ -97,7 +97,7 @@ export default function MyOrders() {
 
       const paymentObject = new window.Razorpay(options);
       paymentObject.on('payment.failed', function (response) {
-        alert(response.error.description || 'Payment failed.');
+        alert(response?.error?.description || response?.error?.reason || 'Payment failed.');
       });
       paymentObject.open();
 

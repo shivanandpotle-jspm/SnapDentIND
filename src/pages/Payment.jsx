@@ -4,21 +4,12 @@ import CheckoutStepper from '../components/CheckoutStepper';
 import { useAuth } from '../context/AuthContext';
 import { getCart } from '../api/cart';
 import { createOrder, getPaymentConfig, verifyPayment } from '../api/orders';
-import { useStore } from '../store';
+import { useStore, updateStore } from '../store';
 import { formatINR } from '../utils/format';
+import { loadRazorpay } from '../utils/razorpay';
 import { calculateGatewayFee, computeCheckoutSummary, round2 } from '../utils/gst';
 import GstSummaryRows from '../components/GstSummaryRows';
 import './Checkout.css';
-
-const loadRazorpay = () => {
-  return new Promise((resolve) => {
-    const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-};
 
 export default function Payment() {
   const store = useStore();
@@ -115,26 +106,31 @@ export default function Payment() {
       });
 
       if (paymentMethod === 'cod') {
+        updateStore('cart', []);
         navigate('/order-success', { state: { orderId: res.order._id } });
         return;
       }
 
-      if (!res.razorpayOrder) {
-        throw new Error('Razorpay configuration missing on server');
+      updateStore('cart', []);
+
+      const rzpOrderId = res.razorpayOrder?.id || res.razorpayOrder?.order_id;
+      const razorpayKeyId = res.razorpayKeyId || import.meta.env.VITE_RAZORPAY_KEY_ID;
+      if (!rzpOrderId || !razorpayKeyId) {
+        throw new Error('Razorpay payment configuration missing on server');
       }
 
       const resLoaded = await loadRazorpay();
-      if (!resLoaded) {
-        throw new Error('Razorpay SDK failed to load. Are you offline?');
+      if (!resLoaded || !window.Razorpay) {
+        throw new Error('Razorpay checkout SDK failed to load. Please check your internet connection.');
       }
 
       const options = {
-        key: res.razorpayKeyId,
+        key: razorpayKeyId,
         amount: res.razorpayOrder.amount,
-        currency: 'INR',
+        currency: res.razorpayOrder.currency || 'INR',
         name: 'SnapDent India',
-        description: 'Order Payment',
-        order_id: res.razorpayOrder.id,
+        description: `Order ${res.order.orderId}`,
+        order_id: rzpOrderId,
         handler: async function (response) {
           try {
             await verifyPayment({
@@ -145,8 +141,14 @@ export default function Payment() {
             });
             navigate('/order-success', { state: { orderId: res.order._id } });
           } catch (err) {
-            setError('Payment verification failed.');
+            setError(err.message || 'Payment verification failed.');
             setProcessing(false);
+          }
+        },
+        modal: {
+          ondismiss: function () {
+            setProcessing(false);
+            setError('Payment cancelled. Your order has been saved — you can complete payment anytime from My Orders.');
           }
         },
         prefill: {
@@ -161,7 +163,7 @@ export default function Payment() {
 
       const paymentObject = new window.Razorpay(options);
       paymentObject.on('payment.failed', function (response) {
-        setError(response.error.description || 'Payment failed.');
+        setError(response?.error?.description || response?.error?.reason || 'Payment failed. Please try again.');
         setProcessing(false);
       });
       paymentObject.open();

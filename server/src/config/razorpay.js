@@ -1,22 +1,33 @@
 import Razorpay from 'razorpay';
 
-let razorpayInstance = null;
+let cachedClient = null;
+let cachedKeyId = '';
+let cachedKeySecret = '';
+
+const isPlaceholder = (val) => !val || val.includes('placeholder') || val.includes('xxxxxxxx');
 
 const getRazorpay = () => {
-  if (razorpayInstance) return razorpayInstance;
+  const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
+  const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
 
-  if (!process.env.RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID === 'rzp_test_placeholder') {
-    console.warn('⚠ Razorpay credentials not configured. Payment features will be limited.');
+  if (isPlaceholder(keyId) || !keySecret || isPlaceholder(keySecret)) {
+    console.warn('⚠ Razorpay credentials not configured. Online payment features will be disabled.');
     return null;
   }
 
-  razorpayInstance = new Razorpay({
-    key_id: process.env.RAZORPAY_KEY_ID,
-    key_secret: process.env.RAZORPAY_KEY_SECRET,
+  if (cachedClient && cachedKeyId === keyId && cachedKeySecret === keySecret) {
+    return cachedClient;
+  }
+
+  cachedClient = new Razorpay({
+    key_id: keyId,
+    key_secret: keySecret,
   });
+  cachedKeyId = keyId;
+  cachedKeySecret = keySecret;
 
   console.log('✓ Razorpay initialized');
-  return razorpayInstance;
+  return cachedClient;
 };
 
 export default getRazorpay;
