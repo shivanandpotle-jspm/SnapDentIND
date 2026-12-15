@@ -186,9 +186,22 @@ export const generateInvoicePDF = async (order) => {
       const gatewayFee = Number(order.gatewayFee) || 0;
       const grandTotal = Number(order.total) || 0;
 
-      // Left: Total In Words
+      // Left: Total In Words & Payment Receipt Status
       doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#475569').text('Amount in Words (INR):', left, y);
       doc.font('Helvetica').fontSize(8.5).fillColor('#1e293b').text(`Rupees ${amountInWordsINR(grandTotal)}`, left, y + 13, { width: 255 });
+
+      const payMethod = String(order.paymentMethod || 'cod').toUpperCase();
+      const payStatus = String(order.paymentStatus || 'pending').toLowerCase();
+      const payText = payStatus === 'paid'
+        ? `${payMethod} — Payment Received (Paid)`
+        : payMethod === 'COD'
+          ? 'Cash on Delivery — Pay on Delivery'
+          : `${payMethod} — ${payStatus.toUpperCase()}`;
+      doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#475569').text('Payment:', left, y + 36);
+      doc.font('Helvetica').fontSize(8.5).fillColor(payStatus === 'paid' ? '#15803d' : '#1e293b').text(payText, left, y + 48, { width: 255 });
+      if (order.razorpayPaymentId) {
+        doc.fontSize(7.8).fillColor('#64748b').text(`Txn ID: ${order.razorpayPaymentId}`, left, y + 61, { width: 255 });
+      }
 
       // Right: Totals (clean open layout like original invoice, strictly right-aligned to 555)
       let ty = y;

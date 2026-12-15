@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getMyOrders, verifyPayment, downloadInvoice } from '../api/orders';
 import { addProductReview } from '../api/products';
-import { formatINR } from '../utils/format';
+import { formatINR, formatPaymentInfo } from '../utils/format';
 import { loadRazorpay } from '../utils/razorpay';
 import './MyOrders.css';
 
@@ -328,12 +328,37 @@ export default function MyOrders() {
 
                 <div className="detail-payment">
                   <h4><span className="material-symbols-outlined">credit_card</span> Payment</h4>
-                  <div className="payment-method-tag">
-                    <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
-                      {viewOrder.paymentMethod === 'cod' ? 'payments' : 'credit_card'}
-                    </span>
-                    {viewOrder.paymentMethod}
-                  </div>
+                  {(() => {
+                    const pay = formatPaymentInfo(viewOrder);
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                          <div className="payment-method-tag">
+                            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+                              {pay.isCod ? 'payments' : 'credit_card'}
+                            </span>
+                            {pay.methodLabel}
+                          </div>
+                          <span
+                            style={{
+                              ...pay.pillStyle,
+                              padding: '3px 10px',
+                              borderRadius: 9999,
+                              fontSize: 12,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {pay.isPaid ? 'Payment Received (Paid)' : pay.statusLabel}
+                          </span>
+                        </div>
+                        {viewOrder.razorpayPaymentId && (
+                          <div style={{ fontSize: 12, color: '#64748b' }}>
+                            Transaction ID: <code style={{ color: '#0f172a' }}>{viewOrder.razorpayPaymentId}</code>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -423,7 +448,26 @@ export default function MyOrders() {
                       <span className="material-symbols-outlined">schedule</span>
                       {new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </span>
-                    <span className="order-card-items-count">{order.items.length} item{order.items.length > 1 ? 's' : ''}</span>
+                    <span className="order-card-items-count">
+                      {order.items.length} item{order.items.length > 1 ? 's' : ''}
+                      {' · '}
+                      {(() => {
+                        const pay = formatPaymentInfo(order);
+                        return (
+                          <span
+                            style={{
+                              ...pay.pillStyle,
+                              padding: '1px 7px',
+                              borderRadius: 9999,
+                              fontSize: 11,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {pay.shortMethod} · {pay.statusLabel}
+                          </span>
+                        );
+                      })()}
+                    </span>
                   </div>
                 </div>
                 <div className="order-card-right">

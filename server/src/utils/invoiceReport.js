@@ -3,6 +3,13 @@ import Settings from '../models/Settings.js';
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+const toTitleCase = (str) =>
+  String(str || '')
+    .split(/[\s_]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ');
+
 /**
  * Generates an A4 Monthly or Yearly GST Tax Invoice Summary Report PDF.
  */
@@ -47,32 +54,35 @@ export const generateInvoiceReportPDF = async (report) => {
       // Summary Box
       const s = report.summary || {};
       let y = 102;
-      doc.rect(left, y, width, 68).fillAndStroke('#f8fafc', '#cbd5e1');
+      doc.rect(left, y, width, 74).fillAndStroke('#f8fafc', '#cbd5e1');
 
       const colW = width / 4;
       const metrics = [
         { label: 'Total Invoices', value: String(s.totalInvoices || 0) },
         { label: 'Taxable Value', value: `Rs ${fmt(s.taxableTotal)}` },
-        { label: 'Total GST (CGST+SGST+IGST)', value: `Rs ${fmt(s.taxTotal)}` },
+        { label: 'Total GST', value: `Rs ${fmt(s.taxTotal)}` },
         { label: 'Grand Invoice Total', value: `Rs ${fmt(s.grossSales)}` },
       ];
 
       metrics.forEach((m, i) => {
         const mx = left + 12 + i * colW;
-        doc.font('Helvetica').fontSize(8).fillColor('#64748b').text(m.label, mx, y + 10, { width: colW - 16 });
+        doc.font('Helvetica').fontSize(8).fillColor('#64748b')
+           .text(m.label, mx, y + 11, { width: colW - 16, lineBreak: false, ellipsis: true });
         doc.font('Helvetica-Bold').fontSize(11.5).fillColor(i === 3 ? '#E31E24' : '#0f172a')
-           .text(m.value, mx, y + 23, { width: colW - 16 });
+           .text(m.value, mx, y + 25, { width: colW - 16, lineBreak: false, ellipsis: true });
       });
 
-      doc.font('Helvetica').fontSize(8).fillColor('#334155')
+      doc.moveTo(left + 12, y + 46).lineTo(right - 12, y + 46).strokeColor('#e2e8f0').lineWidth(0.5).stroke();
+
+      doc.font('Helvetica').fontSize(7.8).fillColor('#334155')
          .text(
-           `Paid: ${s.paidInvoices || 0}  |  Pending: ${s.pendingInvoices || 0}  |  Cancelled (excluded/listed): ${s.cancelledInvoices || 0}  |  CGST: Rs ${fmt(s.cgstTotal)}  |  SGST: Rs ${fmt(s.sgstTotal)}  |  IGST: Rs ${fmt(s.igstTotal)}  |  Shipping: Rs ${fmt(s.shippingTotal)}`,
+           `Paid: ${s.paidInvoices || 0}  |  Pending: ${s.pendingInvoices || 0}  |  Cancelled: ${s.cancelledInvoices || 0}  |  CGST: Rs ${fmt(s.cgstTotal)}  |  SGST: Rs ${fmt(s.sgstTotal)}  |  IGST: Rs ${fmt(s.igstTotal)}  |  Shipping: Rs ${fmt(s.shippingTotal)}`,
            left + 12,
-           y + 48,
-           { width: width - 24 }
+           y + 54,
+           { width: width - 24, lineBreak: false, ellipsis: true }
          );
 
-      y += 84;
+      y += 90;
 
       // Yearly Monthly Breakdown Table
       if (report.period === 'yearly' && Array.isArray(report.monthlyBreakdown)) {
@@ -90,39 +100,39 @@ export const generateInvoiceReportPDF = async (report) => {
           { x: left + 424, w: 92, label: 'Grand Total', align: 'right' },
         ];
         doc.font('Helvetica-Bold').fontSize(8).fillColor('#334155');
-        mCols.forEach(c => doc.text(c.label, c.x, y + 5, { width: c.w, align: c.align }));
+        mCols.forEach(c => doc.text(c.label, c.x, y + 5, { width: c.w, align: c.align, lineBreak: false }));
         y += 18;
 
         for (const row of report.monthlyBreakdown) {
           doc.font('Helvetica').fontSize(8).fillColor('#0f172a');
-          doc.text(row.monthName, mCols[0].x, y + 4, { width: mCols[0].w, align: 'left' });
-          doc.text(String(row.invoiceCount), mCols[1].x, y + 4, { width: mCols[1].w, align: 'right' });
-          doc.text(fmt(row.taxableTotal), mCols[2].x, y + 4, { width: mCols[2].w, align: 'right' });
-          doc.text(fmt(row.cgstTotal), mCols[3].x, y + 4, { width: mCols[3].w, align: 'right' });
-          doc.text(fmt(row.sgstTotal), mCols[4].x, y + 4, { width: mCols[4].w, align: 'right' });
-          doc.text(fmt(row.igstTotal), mCols[5].x, y + 4, { width: mCols[5].w, align: 'right' });
-          doc.font('Helvetica-Bold').text(fmt(row.grossSales), mCols[6].x, y + 4, { width: mCols[6].w, align: 'right' });
+          doc.text(row.monthName, mCols[0].x, y + 4, { width: mCols[0].w, align: 'left', lineBreak: false });
+          doc.text(String(row.invoiceCount), mCols[1].x, y + 4, { width: mCols[1].w, align: 'right', lineBreak: false });
+          doc.text(fmt(row.taxableTotal), mCols[2].x, y + 4, { width: mCols[2].w, align: 'right', lineBreak: false });
+          doc.text(fmt(row.cgstTotal), mCols[3].x, y + 4, { width: mCols[3].w, align: 'right', lineBreak: false });
+          doc.text(fmt(row.sgstTotal), mCols[4].x, y + 4, { width: mCols[4].w, align: 'right', lineBreak: false });
+          doc.text(fmt(row.igstTotal), mCols[5].x, y + 4, { width: mCols[5].w, align: 'right', lineBreak: false });
+          doc.font('Helvetica-Bold').text(fmt(row.grossSales), mCols[6].x, y + 4, { width: mCols[6].w, align: 'right', lineBreak: false });
           y += 16;
           doc.moveTo(left, y).lineTo(right, y).strokeColor('#e2e8f0').lineWidth(0.5).stroke();
         }
-        y += 16;
+        y += 18;
       }
 
-      // Invoice Register Header
+      // Invoice Register Header (column widths sum strictly within width=523, single-line cells)
       const drawRegisterHeader = (topY) => {
-        doc.rect(left, topY, width, 18).fill('#1A3673');
+        doc.rect(left, topY, width, 19).fill('#1A3673');
         const cols = [
-          { x: left + 6, w: 72, label: 'Invoice #', align: 'left' },
-          { x: left + 80, w: 58, label: 'Date', align: 'left' },
-          { x: left + 140, w: 126, label: 'Buyer / GSTIN', align: 'left' },
-          { x: left + 268, w: 62, label: 'Status', align: 'left' },
-          { x: left + 332, w: 62, label: 'Taxable', align: 'right' },
-          { x: left + 396, w: 52, label: 'GST', align: 'right' },
-          { x: left + 450, w: 67, label: 'Total (Rs)', align: 'right' },
+          { x: left + 6, w: 68, label: 'Invoice #', align: 'left' },
+          { x: left + 76, w: 54, label: 'Date', align: 'left' },
+          { x: left + 132, w: 112, label: 'Buyer / GSTIN', align: 'left' },
+          { x: left + 246, w: 94, label: 'Payment / Order', align: 'left' },
+          { x: left + 342, w: 58, label: 'Taxable', align: 'right' },
+          { x: left + 402, w: 48, label: 'GST', align: 'right' },
+          { x: left + 452, w: 65, label: 'Total (Rs)', align: 'right' },
         ];
         doc.font('Helvetica-Bold').fontSize(8).fillColor('#ffffff');
-        cols.forEach(c => doc.text(c.label, c.x, topY + 5, { width: c.w, align: c.align }));
-        return { nextY: topY + 18, cols };
+        cols.forEach(c => doc.text(c.label, c.x, topY + 5, { width: c.w, align: c.align, lineBreak: false }));
+        return { nextY: topY + 19, cols };
       };
 
       if (y > 700) {
@@ -140,7 +150,7 @@ export const generateInvoiceReportPDF = async (report) => {
         doc.font('Helvetica').fontSize(9).fillColor('#64748b').text('No invoices recorded for this period.', left + 8, y + 10);
       } else {
         for (const inv of invoices) {
-          if (y > 760) {
+          if (y > 762) {
             doc.addPage();
             reg = drawRegisterHeader(40);
             y = reg.nextY;
@@ -149,17 +159,18 @@ export const generateInvoiceReportPDF = async (report) => {
             ? `${inv.companyName}${inv.buyerGstin ? ` (${inv.buyerGstin})` : ''}`
             : inv.customerName;
           const dateLabel = new Date(inv.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
+          const statusLabel = `${toTitleCase(inv.paymentStatus || 'pending')} / ${toTitleCase(inv.status || 'pending')}`;
 
-          doc.font('Helvetica').fontSize(7.8).fillColor('#0f172a');
-          doc.text(inv.orderId || '', reg.cols[0].x, y + 4, { width: reg.cols[0].w, ellipsis: true });
-          doc.text(dateLabel, reg.cols[1].x, y + 4, { width: reg.cols[1].w });
-          doc.text(buyerLabel || 'Customer', reg.cols[2].x, y + 4, { width: reg.cols[2].w, ellipsis: true });
-          doc.text(`${inv.paymentStatus || 'pending'} / ${inv.status || ''}`, reg.cols[3].x, y + 4, { width: reg.cols[3].w, ellipsis: true });
-          doc.text(fmt(inv.taxableAmount), reg.cols[4].x, y + 4, { width: reg.cols[4].w, align: 'right' });
-          doc.text(fmt(inv.tax), reg.cols[5].x, y + 4, { width: reg.cols[5].w, align: 'right' });
-          doc.font('Helvetica-Bold').text(fmt(inv.total), reg.cols[6].x, y + 4, { width: reg.cols[6].w, align: 'right' });
+          doc.font('Helvetica').fontSize(7.7).fillColor('#0f172a');
+          doc.text(inv.orderId || '', reg.cols[0].x, y + 5, { width: reg.cols[0].w, lineBreak: false, ellipsis: true });
+          doc.text(dateLabel, reg.cols[1].x, y + 5, { width: reg.cols[1].w, lineBreak: false, ellipsis: true });
+          doc.text(buyerLabel || 'Customer', reg.cols[2].x, y + 5, { width: reg.cols[2].w, lineBreak: false, ellipsis: true });
+          doc.text(statusLabel, reg.cols[3].x, y + 5, { width: reg.cols[3].w, lineBreak: false, ellipsis: true });
+          doc.text(fmt(inv.taxableAmount), reg.cols[4].x, y + 5, { width: reg.cols[4].w, align: 'right', lineBreak: false, ellipsis: true });
+          doc.text(fmt(inv.tax), reg.cols[5].x, y + 5, { width: reg.cols[5].w, align: 'right', lineBreak: false, ellipsis: true });
+          doc.font('Helvetica-Bold').text(fmt(inv.total), reg.cols[6].x, y + 5, { width: reg.cols[6].w, align: 'right', lineBreak: false, ellipsis: true });
 
-          y += 16;
+          y += 18;
           doc.moveTo(left, y).lineTo(right, y).strokeColor('#e2e8f0').lineWidth(0.5).stroke();
         }
       }

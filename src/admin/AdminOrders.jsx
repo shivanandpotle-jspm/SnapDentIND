@@ -2,9 +2,9 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { getAllOrders, updateOrderStatus as updateOrderStatusApi } from '../api/orders';
 import { getBlob } from '../api/client';
-import { formatINR } from '../utils/format';
+import { formatINR, formatPaymentInfo } from '../utils/format';
 
-const STATUS_OPTIONS = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
+const STATUS_OPTIONS = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'];
 
 export default function AdminOrders() {
   const [orders, setOrders] = useState([]);
@@ -38,6 +38,10 @@ export default function AdminOrders() {
         gatewayFee: o.gatewayFee || 0,
         gatewayFeePercent: o.gatewayFeePercent || 0,
         total: o.total,
+        paymentMethod: o.paymentMethod || 'cod',
+        paymentStatus: o.paymentStatus || 'pending',
+        razorpayPaymentId: o.razorpayPaymentId || '',
+        razorpayOrderId: o.razorpayOrderId || '',
         status: o.status,
         date: new Date(o.createdAt).toLocaleDateString(),
         companyName: o.shippingAddress?.companyName || '',
@@ -76,13 +80,14 @@ export default function AdminOrders() {
   const showToast = (msg, type) => { setToast({ msg, type }); setTimeout(() => setToast(null), 3000); };
 
   const statusCls = (s) => {
-    const m = { delivered: 'active', processing: 'info', shipped: 'primary', pending: 'warning', cancelled: 'danger' };
+    const m = { delivered: 'active', confirmed: 'confirmed', processing: 'info', shipped: 'primary', pending: 'warning', cancelled: 'danger' };
     return m[s] || 'inactive';
   };
 
   const getStatusStyle = (s) => {
     switch (s) {
       case 'pending': return { backgroundColor: '#fffbeb', color: '#b45309' }; // faint amber
+      case 'confirmed': return { backgroundColor: '#ecfdf5', color: '#047857' }; // faint emerald
       case 'processing': return { backgroundColor: '#eff6ff', color: '#1d4ed8' }; // faint blue
       case 'shipped': return { backgroundColor: '#f5f3ff', color: '#6d28d9' }; // faint purple
       case 'delivered': return { backgroundColor: '#f0fdf4', color: '#15803d' }; // faint green
@@ -223,6 +228,43 @@ export default function AdminOrders() {
             </div>
 
             <div className="admin-form-card">
+              <h3>Payment Details</h3>
+              {(() => {
+                const pay = formatPaymentInfo(viewOrder);
+                return (
+                  <div style={{ fontSize: 13, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ color: '#64748b' }}>Status</span>
+                      <span
+                        style={{
+                          ...pay.pillStyle,
+                          padding: '3px 10px',
+                          borderRadius: 9999,
+                          fontSize: 12,
+                          fontWeight: 700,
+                        }}
+                      >
+                        {pay.isPaid ? 'Payment Received (Paid)' : pay.isCod ? 'COD — Pay on Delivery' : pay.statusLabel}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#64748b' }}>Method</span>
+                      <strong>{pay.methodLabel}</strong>
+                    </div>
+                    {viewOrder.razorpayPaymentId && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                        <span style={{ color: '#64748b' }}>Razorpay ID</span>
+                        <code style={{ fontSize: 11.5, color: '#0f172a', background: '#f1f5f9', padding: '2px 6px', borderRadius: 4 }}>
+                          {viewOrder.razorpayPaymentId}
+                        </code>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="admin-form-card">
               <h3>Order Info</h3>
               <div style={{ fontSize: 13, display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>Order ID</span><strong>{viewOrder.id}</strong></div>
@@ -293,6 +335,7 @@ export default function AdminOrders() {
                 <th>Order ID</th>
                 <th>Customer</th>
                 <th>Items</th>
+                <th>Payment</th>
                 <th>Total</th>
                 <th>Date</th>
                 <th>Status</th>
@@ -301,7 +344,7 @@ export default function AdminOrders() {
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={7}>
+                <tr><td colSpan={8}>
                   <div className="admin-empty-state">
                     <span className="material-symbols-outlined">receipt_long</span>
                     <h3>No orders found</h3>
@@ -322,6 +365,28 @@ export default function AdminOrders() {
                         Has Note
                       </span>
                     )}
+                  </td>
+                  <td>
+                    {(() => {
+                      const pay = formatPaymentInfo(o);
+                      return (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'flex-start' }}>
+                          <span
+                            style={{
+                              ...pay.pillStyle,
+                              fontSize: 11,
+                              fontWeight: 700,
+                              padding: '2px 8px',
+                              borderRadius: 9999,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {pay.statusLabel}
+                          </span>
+                          <span style={{ fontSize: 11, color: '#64748b' }}>{pay.shortMethod}</span>
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td style={{ fontWeight: 600 }}>{formatINR(o.total)}</td>
                   <td style={{ color: '#64748b', fontSize: 13 }}>{o.date}</td>
